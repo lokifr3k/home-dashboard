@@ -1,0 +1,266 @@
+"""The web app: a small API, a live update channel, and the dashboard files."""
+import asyncio
+import ipaddress
+import json
+import mimetypes
+from collections import Counter, defaultdict
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+
+from .drivers import DriverError, SimulatedDriver
+from .homeassistant import HomeAssistant, HubError, available, domain, limits_of, state_of
+from .models import ChosenDevice, HubSettings, read_command
+from .placement import place
+from .store import Store
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Some Windows PCs have .js registered as plain text, and browsers then refuse to run it.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("font/woff2", ".woff2")
+
+
+def is_home_address(host: str | None) -> bool:
+    """True for localhost, IP addresses and names that exist only on a home network.
+
+    Stops a website from pointing its own domain at this computer and using the dashboard.
+    """
+    name = urlsplit(f"//{host or ''}").hostname or ""
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return bool(name) and ("." not in name or name.endswith((".local", ".lan", ".home")))
+
+
+def is_own_page(headers) -> bool:
+    """False when another website, open in the same browser, is making the call."""
+    origin = headers.get("origin")
+    return is_home_address(headers.get("host")) and (origin is None or urlsplit(origin).netloc == headers.get("host"))
+
+
+class Home:
+    """Everything that is running: the stored house, the open screens and the Home Assistant connection."""
+
+    def __init__(self, store: Store):
+        self.store = store
+        self.screens: set[WebSocket] = set()
+        self.locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self.simulated = SimulatedDriver()
+        self.hub: HomeAssistant | None = None
+
+    async def broadcast(self, message: dict) -> None:
+        for ws in list(self.screens):
+            try:
+                await ws.send_json(message)
+            except (WebSocketDisconnect, RuntimeError):
+                self.screens.discard(ws)
+
+    def hub_info(self) -> dict:
+        return {"address": self.hub.address, "status": self.hub.status} if self.hub else {"address": None, "status": "none"}
+
+    def house(self) -> dict:
+        return {**self.store.house(), "hub": self.hub_info()}
+
+    async def update(self, device_id: str, **changes) -> None:
+        device = self.store.update_device(device_id, **changes)
+        if device:
+            await self.broadcast({"type": "device", "device": device})
+
+    # Home Assistant
+
+    def use_hub(self, address: str, token: str) -> None:
+        self.hub = HomeAssistant(address, token, self.entity_changed, self.hub_changed)
+        self.hub.start()
+
+    async def drop_hub(self) -> None:
+        if self.hub:
+            await self.hub.stop()
+            self.hub = None
+
+    async def entity_changed(self, entity: str) -> None:
+        raw = self.hub.states.get(entity) if self.hub else None
+        for d in self.store.devices():
+            if d["config"].get("entity") == entity:
+                await self.update(d["id"], **self.live(raw, d))
+
+    @staticmethod
+    def live(raw: dict | None, before: dict) -> dict:
+        if not available(raw):
+            return {"available": False}
+        limits = limits_of(raw)
+        return {"available": True, "limits": limits, "state": state_of(raw, limits, before["state"])}
+
+    async def hub_changed(self) -> None:
+        await self.broadcast({"type": "hub", "hub": self.hub_info()})
+        for d in self.store.devices():
+            if entity := d["config"].get("entity"):
+                await self.entity_changed(entity)
+
+    def choose_devices(self, chosen: list[ChosenDevice]) -> None:
+        chosen = list({c.entity: c for c in chosen}.values())
+        rooms = {r["id"]: r["bounds"] for r in self.store.rooms()}
+        house = [min(b[0] for b in rooms.values()), min(b[1] for b in rooms.values()),
+                 max(b[2] for b in rooms.values()), max(b[3] for b in rooms.values())]
+        old = {d["id"]: d for d in self.store.devices()}
+        kinds = []
+        for c in chosen:
+            raw = self.hub.states.get(c.entity)
+            if raw is None or c.room not in rooms:
+                raise HTTPException(422, f"{c.entity} is no longer available. Reload the list.")
+            kinds.append("light" if c.light and domain(c.entity) in ("switch", "input_boolean")
+                         else {"climate": "ac", "input_boolean": "switch"}.get(domain(c.entity), domain(c.entity)))
+        totals = Counter(zip((c.room for c in chosen), kinds))
+        seen: Counter = Counter()
+        devices = []
+        for c, kind in zip(chosen, kinds):
+            raw = self.hub.states[c.entity]
+            spot = (c.room, kind)
+            before = old.get(c.entity, {"state": {}})
+            limits = limits_of(raw)
+            devices.append({
+                "id": c.entity, "room": c.room, "kind": kind, "driver": "homeassistant",
+                "name": raw["attributes"].get("friendly_name") or c.entity,
+                "place": place(kind, rooms[c.room], seen[spot], totals[spot], house), "config": {"entity": c.entity},
+                "limits": limits, "state": state_of(raw, limits, before["state"]), "available": available(raw),
+            })
+            seen[spot] += 1
+        self.store.replace_devices(devices)
+
+    # Commands
+
+    async def command(self, device_id: str, body: dict) -> dict:
+        async with self.locks[device_id]:  # one command at a time per device, in order
+            device = self.store.device(device_id)
+            if device is None:
+                raise HTTPException(404, "No such device")
+            try:
+                changes = read_command(device, body)
+            except ValidationError as e:
+                raise HTTPException(422, "Not a valid command") from e
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from e
+            driver = self.hub if device["driver"] == "homeassistant" else self.simulated
+            try:
+                if driver is None:
+                    raise DriverError("Home Assistant is not connected.")
+                result = await driver.send(device, changes)
+            except DriverError as e:
+                raise HTTPException(502, str(e)) from e
+            current = self.store.device(device_id)
+            if current is None:
+                raise HTTPException(404, "No such device")
+            await self.update(device_id, state={**current["state"], **result})
+            return self.store.device(device_id)
+
+
+def create_app(
+    db_path: Path = ROOT / "home.db",
+    seed_path: Path = ROOT / "backend" / "sample_house.json",
+    web_path: Path = ROOT / "web",
+) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        home = app.state.home = Home(Store(db_path, seed_path))
+        if saved := home.store.setting("homeassistant"):
+            home.use_hub(**json.loads(saved))
+        yield
+        await home.drop_hub()
+        home.store.close()
+
+    app = FastAPI(title="Home dashboard", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def only_own_page(request, call_next):
+        if not is_own_page(request.headers):
+            return JSONResponse({"detail": "Not allowed from this address"}, status_code=403)
+        response = await call_next(request)
+        # Ask every time whether the page changed, so an update shows at once. The files
+        # under /assets get a new name with every change, so those can be kept.
+        kept = request.url.path.startswith("/assets/") and response.status_code == 200
+        response.headers["Cache-Control"] = "max-age=31536000, immutable" if kept else "no-cache"
+        return response
+
+    @app.get("/api/house")
+    async def get_house():
+        return app.state.home.house()
+
+    @app.post("/api/devices/{device_id}")
+    async def command(device_id: str, body: dict = Body()):
+        return await app.state.home.command(device_id, body)
+
+    @app.post("/api/hub")
+    async def connect_hub(settings: HubSettings):
+        """Tries the address and token, and keeps them only if they work. The token is never sent back."""
+        home: Home = app.state.home
+        address, token = settings.address.strip(), settings.token.strip()
+        try:
+            await HomeAssistant(address, token, home.entity_changed, home.hub_changed).check()
+        except HubError as e:
+            raise HTTPException(400, str(e)) from e
+        await home.drop_hub()
+        home.store.set_setting("homeassistant", json.dumps({"address": address, "token": token}))
+        home.use_hub(address, token)
+        await home.hub_changed()
+        return home.hub_info()
+
+    @app.delete("/api/hub")
+    async def forget_hub():
+        home: Home = app.state.home
+        await home.drop_hub()
+        home.store.set_setting("homeassistant", None)
+        home.store.use_sample_devices()
+        await home.broadcast({"type": "house", "house": home.house()})
+        return home.hub_info()
+
+    @app.get("/api/hub/entities")
+    async def entities():
+        home: Home = app.state.home
+        if home.hub is None or home.hub.status != "connected":
+            raise HTTPException(409, "Home Assistant is not connected right now.")
+        rooms = {r["name"].casefold(): r["id"] for r in home.store.rooms()}
+        shown = {d["id"]: d for d in home.store.devices() if d["driver"] == "homeassistant"}
+        found = await home.hub.entities()
+        for e in found:
+            now = shown.get(e["entity"])
+            # Before the first choice, suggest the room whose name matches the Home Assistant area.
+            e["room"] = now["room"] if now else (None if shown else rooms.get((e["area"] or "").casefold()))
+            e["light"] = bool(now and now["kind"] == "light" and e["kind"] == "switch")
+        return found
+
+    @app.put("/api/hub/devices")
+    async def choose_devices(chosen: list[ChosenDevice]):
+        home: Home = app.state.home
+        if home.hub is None or home.hub.status != "connected":
+            raise HTTPException(409, "Home Assistant is not connected right now.")
+        home.choose_devices(chosen)
+        await home.broadcast({"type": "house", "house": home.house()})
+        return {"devices": len(chosen)}
+
+    @app.websocket("/ws")
+    async def live(ws: WebSocket):
+        home: Home = app.state.home
+        if not is_own_page(ws.headers):
+            await ws.close(1008)
+            return
+        await ws.accept()
+        home.screens.add(ws)
+        try:
+            await ws.send_json({"type": "house", "house": home.house()})
+            while True:
+                await ws.receive_text()
+        except WebSocketDisconnect:
+            pass
+        finally:
+            home.screens.discard(ws)
+
+    if web_path.is_dir():
+        app.mount("/", StaticFiles(directory=web_path, html=True), name="web")
+    return app

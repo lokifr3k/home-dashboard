@@ -1,0 +1,10 @@
+# Holds the Home Assistant token. Never commit it.
+*.db
+*.db.*
+*.db-*
+
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
