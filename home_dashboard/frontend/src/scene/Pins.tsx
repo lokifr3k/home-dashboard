@@ -104,12 +104,13 @@ function DevicePin({ device, rooms }: { device: Device; rooms: Room[] }) {
 /** Over the canvas: room names when the whole house shows, and devices inside a room. */
 export function PinLayer({ devices, rooms, view }: { devices: Device[]; rooms: Room[]; view: View }) {
   const holding = useStore((s) => s.holding);
+  const names = useStore((s) => s.names);
   const held = devices.find((d) => d.id === holding);
   return (
     <div className="pins">
       {view.kind === "room"
         ? devices.filter((d) => d.room === view.id).map((d) => <DevicePin key={d.id} device={d} rooms={rooms} />)
-        : rooms.map((r) => <RoomPin key={r.id} room={r} devices={devices.filter((d) => d.room === r.id)} />)}
+        : names && rooms.map((r) => <RoomPin key={r.id} room={r} devices={devices.filter((d) => d.room === r.id)} />)}
       {held && <Dimmer key={held.id} device={held} />}
     </div>
   );

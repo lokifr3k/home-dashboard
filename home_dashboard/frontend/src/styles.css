@@ -55,6 +55,8 @@ header p i[data-lit="true"] { background: #4fd885; }
 .tools { position: absolute; z-index: 15; left: 16px; right: 16px; display: flex; gap: 10px; align-items: center; pointer-events: none; transition: bottom 0.45s var(--spring); }
 .app[data-wide="true"] .tools { right: 440px; }
 .tools > * { pointer-events: auto; }
+.names[aria-pressed="false"] { opacity: 0.6; }
+.app[data-wide="false"] .time[data-open="true"] ~ .names { display: none; }
 .time { flex: 1; min-width: 0; display: flex; gap: 10px; pointer-events: none; }
 .time > * { pointer-events: auto; }
 .time-bar { flex: 1; min-width: 0; max-width: 420px; height: 44px; padding: 0 5px 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 22px; background: color-mix(in srgb, var(--panel) 84%, transparent); animation: unroll 0.35s var(--spring); transform-origin: left; }

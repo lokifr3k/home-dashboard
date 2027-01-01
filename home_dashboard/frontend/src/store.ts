@@ -19,7 +19,19 @@ type Store = {
   preview: { id: string; changes: Changes } | null; // a slider being dragged, not sent yet
   holding: string | null; // the light being held in the house
   acOpen: string | null; // the AC whose dial is showing
+  names: boolean; // room names over the house
   setView: (view: View) => void;
+  showNames: (names: boolean) => void;
+};
+
+// Each phone or computer remembers this for itself. A browser may refuse to store anything.
+const NAMES = "home3d-room-names";
+const savedNames = () => {
+  try {
+    return localStorage.getItem(NAMES) !== "off";
+  } catch {
+    return true;
+  }
 };
 
 export const useStore = create<Store>((set) => ({
@@ -35,7 +47,16 @@ export const useStore = create<Store>((set) => ({
   preview: null,
   holding: null,
   acOpen: null,
+  names: savedNames(),
   setView: (view) => set({ view, acOpen: null }),
+  showNames: (names) => {
+    set({ names });
+    try {
+      localStorage.setItem(NAMES, names ? "on" : "off");
+    } catch {
+      // It still works until the page is closed.
+    }
+  },
 }));
 
 /** Devices as the person should see them: confirmed state with their own taps on top. */

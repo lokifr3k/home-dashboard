@@ -39,6 +39,7 @@ Devices stay in a room that keeps its name. Devices in a room you delete become 
 
 ## Use it
 
+- Tap the tag button to hide or show the room names. You can still tap a room while they are hidden.
 - Tap a room to move into it. Tap a device, or its tile, to switch it.
 - Hold a light in the house and slide up or down to dim it, or drag across its tile.
 - Tap an AC to open its temperature dial.

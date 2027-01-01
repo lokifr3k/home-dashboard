@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Hide or show the room names with the tag button next to the map button. Each phone or computer remembers its own choice.
+
 ## 1.2.0
 
 - New kinds of room: lift room with a lift door, dining, office and store room.

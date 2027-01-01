@@ -1,5 +1,5 @@
 name: Home 3D
-version: "1.2.0"
+version: "1.2.1"
 slug: home_dashboard
 description: A 3D house that shows and controls your lights, switches, fans and ACs.
 url: https://github.com/lokifr3k/home-dashboard

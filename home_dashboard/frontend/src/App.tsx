@@ -1,4 +1,4 @@
-import { Box, Map, Maximize, Moon, Power, Settings, Sun, Sunset } from "lucide-react";
+import { Box, Map, Maximize, Moon, Power, Settings, Sun, Sunset, Tag } from "lucide-react";
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import { degrees } from "./labels";
 import { Scene, type Insets } from "./scene/Scene";
@@ -62,6 +62,8 @@ export function App() {
   const view = useStore((s) => s.view);
   const acOpen = useStore((s) => s.acOpen);
   const setView = useStore((s) => s.setView);
+  const names = useStore((s) => s.names);
+  const showNames = useStore((s) => s.showNames);
   const devices = useDevices();
   const screen = useScreen();
   const wide = screen.width >= 860;
@@ -120,6 +122,9 @@ export function App() {
       </header>
       <div className="tools" style={{ bottom: wide ? 16 : covered + 12 }}>
         <TimeOfDay />
+        {view.kind !== "room" && (
+          <button className="round names" aria-pressed={names} aria-label="Room names" title={names ? "Hide room names" : "Show room names"} onClick={() => showNames(!names)}><Tag size={19} aria-hidden /></button>
+        )}
         <button className="round" aria-label={view.kind === "plan" ? "3D view" : "View from above"} title={view.kind === "plan" ? "3D view" : "View from above"} onClick={() => setView({ kind: view.kind === "plan" ? "house" : "plan" })}>
           {view.kind === "plan" ? <Box size={20} aria-hidden /> : <Map size={20} aria-hidden />}
         </button>
