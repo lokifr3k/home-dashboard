@@ -83,3 +83,14 @@ def test_database_from_step_1_is_replaced(tmp_path):
     db.close()
     with TestClient(create_app(db_path=tmp_path / "t.db")) as c:
         assert len(c.get("/api/house").json()["devices"]) == 10
+
+
+def test_browsers_do_not_keep_an_old_page(tmp_path):
+    web = tmp_path / "web"
+    (web / "assets").mkdir(parents=True)
+    (web / "index.html").write_text("page")
+    (web / "assets" / "a-1.js").write_text("code")
+    with TestClient(create_app(db_path=tmp_path / "t.db", web_path=web)) as c:
+        assert c.get("/").headers["cache-control"] == "no-cache"
+        assert "immutable" in c.get("/assets/a-1.js").headers["cache-control"]
+        assert c.get("/assets/gone.js").headers["cache-control"] == "no-cache"

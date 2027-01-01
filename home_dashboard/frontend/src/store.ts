@@ -24,7 +24,7 @@ type Store = {
 
 export const useStore = create<Store>((set) => ({
   house: null,
-  hub: { address: null, status: "none" },
+  hub: { address: null, status: "none", builtin: false },
   confirmed: [],
   pending: [],
   connected: false,
@@ -80,7 +80,7 @@ export function send(device: Device, changes: Changes) {
   useStore.setState((s) => ({ pending: [...s.pending, entry] }));
   const run = async () => {
     try {
-      const res = await fetch(`/api/devices/${encodeURIComponent(device.id)}`, {
+      const res = await fetch(`api/devices/${encodeURIComponent(device.id)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(changes),
@@ -134,7 +134,7 @@ export function tapInHouse(device: Device) {
 export function connect() {
   let wait = 1000;
   const open = () => {
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+    const ws = new WebSocket(new URL("ws", document.baseURI).href.replace(/^http/, "ws"));
     ws.onopen = () => {
       wait = 1000;
       useStore.setState({ connected: true });

@@ -1,0 +1,6 @@
+frontend
+tests
+.venv
+home.db*
+start.bat
+**/__pycache__

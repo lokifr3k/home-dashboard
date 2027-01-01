@@ -142,9 +142,11 @@ class HomeAssistant:
         token: str,
         on_entity: Callable[[str], Awaitable[None]],
         on_status: Callable[[], Awaitable[None]],
+        url: str | None = None,
     ):
         self.address = address
-        self.url = websocket_url(address)
+        self.url = url or websocket_url(address)
+        self.keep_trying = url is not None  # as an app, the token is given by Home Assistant itself
         self.token = token
         self.status = "connecting"
         self.states: dict[str, dict] = {}
@@ -209,8 +211,9 @@ class HomeAssistant:
             except HubError as e:
                 # A refused token stays refused, and repeated tries can get this computer banned.
                 log.warning("Home Assistant: %s", e)
-                await self._set_status("refused")
-                return
+                if not self.keep_trying:
+                    await self._set_status("refused")
+                    return
             except (OSError, WebSocketException, TimeoutError, DriverError, ValueError, KeyError) as e:
                 log.warning("Home Assistant connection lost: %s", e or type(e).__name__)
             self._ws = None

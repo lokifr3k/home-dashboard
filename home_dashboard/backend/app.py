@@ -21,6 +21,11 @@ from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# When this runs as a Home Assistant app: where it reaches Home Assistant, and the only
+# address that may open it. Home Assistant has already checked who is logged in there.
+APP_HUB = "ws://supervisor/core/websocket"
+APP_GATE = "172.30.32.2"
+
 # Some Windows PCs have .js registered as plain text, and browsers then refuse to run it.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
@@ -55,6 +60,7 @@ class Home:
         self.locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.simulated = SimulatedDriver()
         self.hub: HomeAssistant | None = None
+        self.builtin = False  # running inside Home Assistant, so there is nothing to connect
 
     async def broadcast(self, message: dict) -> None:
         for ws in list(self.screens):
@@ -64,7 +70,8 @@ class Home:
                 self.screens.discard(ws)
 
     def hub_info(self) -> dict:
-        return {"address": self.hub.address, "status": self.hub.status} if self.hub else {"address": None, "status": "none"}
+        now = {"address": self.hub.address, "status": self.hub.status} if self.hub else {"address": None, "status": "none"}
+        return {**now, "builtin": self.builtin}
 
     def house(self) -> dict:
         return {**self.store.house(), "hub": self.hub_info()}
@@ -76,8 +83,8 @@ class Home:
 
     # Home Assistant
 
-    def use_hub(self, address: str, token: str) -> None:
-        self.hub = HomeAssistant(address, token, self.entity_changed, self.hub_changed)
+    def use_hub(self, address: str, token: str, url: str | None = None) -> None:
+        self.hub = HomeAssistant(address, token, self.entity_changed, self.hub_changed, url)
         self.hub.start()
 
     async def drop_hub(self) -> None:
@@ -165,11 +172,22 @@ def create_app(
     db_path: Path = ROOT / "home.db",
     seed_path: Path = ROOT / "backend" / "sample_house.json",
     web_path: Path = ROOT / "web",
+    app_token: str | None = None,
+    app_hub: str = APP_HUB,
 ) -> FastAPI:
+    """`app_token` is set when this runs as a Home Assistant app."""
+    def allowed(connection) -> bool:
+        if app_token:
+            return connection.client is not None and connection.client.host == APP_GATE
+        return is_own_page(connection.headers)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         home = app.state.home = Home(Store(db_path, seed_path))
-        if saved := home.store.setting("homeassistant"):
+        if app_token:
+            home.builtin = True
+            home.use_hub("Home Assistant", app_token, app_hub)
+        elif saved := home.store.setting("homeassistant"):
             home.use_hub(**json.loads(saved))
         yield
         await home.drop_hub()
@@ -179,7 +197,7 @@ def create_app(
 
     @app.middleware("http")
     async def only_own_page(request, call_next):
-        if not is_own_page(request.headers):
+        if not allowed(request):
             return JSONResponse({"detail": "Not allowed from this address"}, status_code=403)
         response = await call_next(request)
         # Ask every time whether the page changed, so an update shows at once. The files
@@ -200,6 +218,8 @@ def create_app(
     async def connect_hub(settings: HubSettings):
         """Tries the address and token, and keeps them only if they work. The token is never sent back."""
         home: Home = app.state.home
+        if home.builtin:
+            raise HTTPException(409, "The dashboard is already connected to this Home Assistant.")
         address, token = settings.address.strip(), settings.token.strip()
         try:
             await HomeAssistant(address, token, home.entity_changed, home.hub_changed).check()
@@ -214,6 +234,8 @@ def create_app(
     @app.delete("/api/hub")
     async def forget_hub():
         home: Home = app.state.home
+        if home.builtin:
+            raise HTTPException(409, "The dashboard is part of this Home Assistant.")
         await home.drop_hub()
         home.store.set_setting("homeassistant", None)
         home.store.use_sample_devices()
@@ -247,7 +269,7 @@ def create_app(
     @app.websocket("/ws")
     async def live(ws: WebSocket):
         home: Home = app.state.home
-        if not is_own_page(ws.headers):
+        if not allowed(ws):
             await ws.close(1008)
             return
         await ws.accept()

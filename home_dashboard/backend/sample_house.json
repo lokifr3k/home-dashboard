@@ -56,12 +56,12 @@
     {"id": "living-light", "room": "living", "name": "Ceiling light", "kind": "light", "place": [1.1, 2.1, 4.8], "driver": "simulated", "limits": {"dim": true}, "state": {"brightness": 80, "on": true}},
     {"id": "living-fan", "room": "living", "name": "Fan", "kind": "fan", "place": [2.9, 2.15, 5.9], "driver": "simulated", "limits": {"speeds": 6}, "state": {"on": true, "speed": 3}},
     {"id": "living-tv", "room": "living", "name": "TV plug", "kind": "switch", "look": "tv", "place": [3.45, 0.85, 3.6], "driver": "simulated", "state": {"on": false}},
-    {"id": "kitchen-light", "room": "kitchen", "name": "Ceiling light", "kind": "light", "place": [1.75, 2.1, 1.75], "driver": "simulated", "state": {"on": false}},
+    {"id": "kitchen-light", "room": "kitchen", "name": "Ceiling light", "kind": "light", "place": [1.75, 2.1, 1.75], "driver": "simulated", "limits": {"dim": true}, "state": {"brightness": 80, "on": false}},
     {"id": "bath-light", "room": "bath", "name": "Ceiling light", "kind": "light", "place": [4.5, 2.1, 2.6], "driver": "simulated", "state": {"on": false}},
     {"id": "bath-geyser", "room": "bath", "name": "Water heater", "kind": "switch", "look": "heater", "place": [3.7, 1.9, 0.32], "driver": "simulated", "state": {"on": false}},
     {"id": "bed1-ac", "room": "bed1", "name": "AC", "kind": "ac", "place": [7.6, 2.2, 0.24, 0], "driver": "simulated", "limits": {"min": 16, "max": 30, "step": 1, "modes": ["cool", "dry", "fan_only"], "fans": ["auto", "low", "medium", "high"]}, "state": {"on": true, "temperature": 24, "mode": "cool", "fan": "auto", "room": 26}},
     {"id": "bed1-light", "room": "bed1", "name": "Ceiling light", "kind": "light", "place": [7.7, 2.1, 2.9], "driver": "simulated", "limits": {"dim": true}, "state": {"brightness": 60, "on": true}},
-    {"id": "bed2-light", "room": "bed2", "name": "Ceiling light", "kind": "light", "place": [7.7, 2.1, 6.0], "driver": "simulated", "state": {"on": false}},
+    {"id": "bed2-light", "room": "bed2", "name": "Ceiling light", "kind": "light", "place": [7.7, 2.1, 6.0], "driver": "simulated", "limits": {"dim": true}, "state": {"brightness": 80, "on": false}},
     {"id": "balcony-light", "room": "balcony", "name": "Wall light", "kind": "light", "place": [4.4, 1.9, 8.25], "driver": "simulated", "limits": {"dim": true}, "state": {"brightness": 70, "on": false}}
   ]
 }

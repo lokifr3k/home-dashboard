@@ -1,9 +1,11 @@
 """Starts the dashboard. Usage: python run.py [--port 8000] [--open] [--this-pc-only]"""
 import argparse
+import os
 import socket
 import sys
 import threading
 import webbrowser
+from pathlib import Path
 
 import uvicorn
 
@@ -21,6 +23,10 @@ def lan_address() -> str | None:
 
 
 def main() -> None:
+    if token := os.environ.get("SUPERVISOR_TOKEN"):  # started by Home Assistant, as an app
+        app = create_app(db_path=Path("/data/home.db"), app_token=token)
+        uvicorn.run(app, host="0.0.0.0", port=8099, log_level="info", access_log=False, timeout_graceful_shutdown=3)
+        return
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--open", action="store_true", help="open the dashboard in the browser")

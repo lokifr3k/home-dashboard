@@ -1,0 +1,15 @@
+name: Home 3D
+version: "1.0.0"
+slug: home_dashboard
+description: A 3D house that shows and controls your lights, switches, fans and ACs.
+url: https://github.com/lokifr3k/home-dashboard
+arch:
+  - aarch64
+  - amd64
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:home-floor-3
+panel_title: Home 3D
+panel_admin: false
+homeassistant_api: true
+backup: cold

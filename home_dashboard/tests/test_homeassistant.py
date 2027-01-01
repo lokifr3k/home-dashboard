@@ -207,3 +207,27 @@ def test_only_home_addresses_may_use_the_dashboard(client):
     assert is_home_address("192.168.1.20:8000") and is_home_address("localhost:8000") and is_home_address("pi.local")
     assert is_home_address("[::1]:8000") and not is_home_address("evil.example:8000") and not is_home_address(None)
     assert client.get("/api/house", headers={"host": "evil.example"}).status_code == 403
+
+
+# Running as a Home Assistant app
+
+def test_app_connects_by_itself_and_only_opens_through_home_assistant(tmp_path, ha):
+    app = create_app(db_path=tmp_path / "t.db", app_token=TOKEN, app_hub=f"ws://127.0.0.1:{ha.port}/core/websocket")
+    with TestClient(app, client=("172.30.32.2", 50000), base_url="https://my-house.example.com") as c:
+        until(lambda: c.get("/api/house").json()["hub"] == {"address": "Home Assistant", "status": "connected", "builtin": True})
+        choose(c, "light.kitchen")
+        assert c.post("/api/devices/light.kitchen", json={"on": False}).status_code == 200
+        assert c.post("/api/hub", json={"address": "other", "token": "x"}).status_code == 409
+        assert c.delete("/api/hub").status_code == 409
+        assert saved_connection(tmp_path) is None  # the token is not written down
+        with c.websocket_connect("/ws") as ws:
+            assert ws.receive_json()["type"] == "house"
+        other = TestClient(app, client=("172.30.33.5", 50000), base_url="http://localhost")
+        assert other.get("/api/house").status_code == 403
+
+
+def test_app_keeps_trying_while_home_assistant_starts(tmp_path, ha):
+    app = create_app(db_path=tmp_path / "t.db", app_token="not-yet", app_hub=f"ws://127.0.0.1:{ha.port}/core/websocket")
+    with TestClient(app, client=("172.30.32.2", 50000)) as c:
+        until(lambda: c.get("/api/house").json()["hub"]["status"] == "unreachable")
+        until(lambda: ha.logins >= 2)

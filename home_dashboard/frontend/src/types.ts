@@ -9,7 +9,7 @@ export type Wall = {
 };
 export type Furniture = { type: string; at: [number, number]; size: [number, number]; height?: number; turn?: number };
 
-type Base = { id: string; room: string; name: string; look: string | null; /** x, height, z, and the way it faces in degrees */
+type Base = { /** "simulated" for the sample devices */ driver: string; id: string; room: string; name: string; look: string | null; /** x, height, z, and the way it faces in degrees */
   place: [number, number, number, number?]; available: boolean; rev: number };
 export type SwitchDevice = Base & { kind: "light" | "switch"; limits: { dim?: boolean }; state: { on: boolean; brightness?: number } };
 export type FanDevice = Base & { kind: "fan"; limits: { speeds: number }; state: { on: boolean; speed: number | null } };
@@ -23,7 +23,7 @@ export type Changes = Partial<{ on: boolean; brightness: number; speed: number; 
 
 export type House = { name: string; rooms: Room[]; walls: Wall[]; furniture: Furniture[] };
 
-export type Hub = { address: string | null; status: "none" | "connecting" | "connected" | "unreachable" | "refused" };
+export type Hub = { address: string | null; status: "none" | "connecting" | "connected" | "unreachable" | "refused"; builtin: boolean };
 /** A Home Assistant device that could be shown. */
 export type Entity = {
   entity: string;

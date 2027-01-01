@@ -83,6 +83,7 @@ export function App() {
 
   if (!house) return <p className="notice full">{connected ? "Loading the house" : "Connecting to the dashboard"}</p>;
 
+  const sample = devices.some((d) => d.driver === "simulated");
   const lights = devices.filter((d) => d.kind === "light" && d.available);
   const lit = lights.filter((d) => d.state.on).length;
   const cooling = devices.find((d) => d.kind === "ac" && d.available && d.state.on);
@@ -96,7 +97,7 @@ export function App() {
       </main>
       <header>
         <div>
-          <h1>{hub.status === "none" ? house.name : "Home"}</h1>
+          <h1>{sample ? house.name : "Home"}</h1>
           <p>
             <i data-lit={lit > 0} />
             {lit ? <><b>{lit} of {lights.length}</b> lights on</> : "No lights on"}
@@ -127,9 +128,9 @@ export function App() {
           <div className="scroll"><Setup house={house} hub={hub} onClose={() => showSetup(false)} /></div>
         ) : (
           <>
-            {!acOpen && (hub.status === "none" || !devices.length) && (
+            {!acOpen && (sample || !devices.length) && (
               <div className="note">
-                <p>{hub.status === "none" ? "These are sample devices." : "No devices are on the plan yet."}</p>
+                <p>{sample ? "These are sample devices." : "No devices are on the plan yet."}</p>
                 <button onClick={() => showSetup(true)}>{hub.status === "none" ? "Connect Home Assistant" : "Choose devices"}</button>
               </div>
             )}

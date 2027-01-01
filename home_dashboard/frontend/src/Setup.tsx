@@ -30,7 +30,7 @@ function Connect({ hub, onDone }: { hub: Hub; onDone: () => void }) {
     setBusy(true);
     setProblem(null);
     try {
-      await call("POST", "/api/hub", { address, token });
+      await call("POST", "api/hub", { address, token });
       onDone();
     } catch (error) {
       setProblem((error as Error).message);
@@ -68,7 +68,7 @@ function Choose({ house, onDone }: { house: House; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const load = () => {
     setProblem(null);
-    call<Entity[]>("GET", "/api/hub/entities").then(setEntities, (e: Error) => setProblem(e.message));
+    call<Entity[]>("GET", "api/hub/entities").then(setEntities, (e: Error) => setProblem(e.message));
   };
   useEffect(load, []);
 
@@ -79,7 +79,7 @@ function Choose({ house, onDone }: { house: House; onDone: () => void }) {
     setProblem(null);
     try {
       const chosen = entities!.filter((e) => e.room).map(({ entity, room, light }) => ({ entity, room, light }));
-      await call("PUT", "/api/hub/devices", chosen);
+      await call("PUT", "api/hub/devices", chosen);
       onDone();
     } catch (error) {
       setProblem((error as Error).message);
@@ -137,10 +137,10 @@ function Choose({ house, onDone }: { house: House; onDone: () => void }) {
 
 export function Setup({ house, hub, onClose }: { house: House; hub: Hub; onClose: () => void }) {
   const [editing, setEditing] = useState(false);
-  const form = hub.status === "none" || hub.status === "refused" || editing;
+  const form = !hub.builtin && (hub.status === "none" || hub.status === "refused" || editing);
   const disconnect = async () => {
     try {
-      await call("DELETE", "/api/hub");
+      await call("DELETE", "api/hub");
       onClose();
     } catch {
       // The banner already says that the dashboard is not answering.
@@ -151,7 +151,7 @@ export function Setup({ house, hub, onClose }: { house: House; hub: Hub; onClose
       <button className="back" onClick={onClose}><ArrowLeft size={18} aria-hidden />Back to the house</button>
       <h1>{form ? "Connect Home Assistant" : "Your devices"}</h1>
       {form ? <Connect hub={hub} onDone={() => setEditing(false)} /> : <Choose key={hub.status} house={house} onDone={onClose} />}
-      {hub.status !== "none" && (
+      {hub.status !== "none" && !hub.builtin && (
         <>
           <p>{hub.status === "connected" ? "Connected to" : "Not connected to"} {hub.address}</p>
           {!editing && <button className="plain" onClick={() => setEditing(true)}>Change address or token</button>}
