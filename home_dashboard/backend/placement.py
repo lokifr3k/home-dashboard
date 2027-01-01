@@ -4,17 +4,23 @@
 SPOTS = {"light": (2.1, 0.5), "fan": (2.15, 0.7), "switch": (0.9, 0.85)}
 
 
-def place(kind: str, bounds: list[float], index: int, total: int, house: list[float]) -> list[float]:
-    """[x, height, z], and for an AC also the way it faces in degrees. `house` is the outline of the whole plan."""
+def place(kind: str, bounds: list[float], index: int, total: int, walls: list[dict]) -> list[float]:
+    """[x, height, z], and for an AC also the way it faces in degrees."""
     x0, z0, x1, z1 = bounds
     share = (index + 1) / (total + 1)
     along_x, along_z = x0 + (x1 - x0) * share, z0 + (z1 - z0) * share
     if kind == "ac":
         # On an outer wall if there is one, because inner walls are drawn cut low.
-        if z0 > house[1] and x0 == house[0]:
+        def outer(x: float, z: float, outward: list[int]) -> bool:
+            return any(w.get("outward") == outward and w["from"][0] <= x <= w["to"][0] and w["from"][1] <= z <= w["to"][1]
+                       for w in walls)
+
+        if not outer(along_x, z0, [0, -1]) and outer(x0, along_z, [-1, 0]):
             spot = [x0 + 0.24, 2.2, along_z, 90]
-        elif z0 > house[1] and x1 == house[2]:
+        elif not outer(along_x, z0, [0, -1]) and outer(x1, along_z, [1, 0]):
             spot = [x1 - 0.24, 2.2, along_z, -90]
+        elif not outer(along_x, z0, [0, -1]) and outer(along_x, z1, [0, 1]):
+            spot = [along_x, 2.2, z1 - 0.24, 180]
         else:
             spot = [along_x, 2.2, z0 + 0.24, 0]
     else:

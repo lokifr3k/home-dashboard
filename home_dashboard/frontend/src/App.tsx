@@ -2,6 +2,7 @@ import { Box, Map, Maximize, Moon, Power, Settings, Sun, Sunset } from "lucide-r
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import { degrees } from "./labels";
 import { Scene, type Insets } from "./scene/Scene";
+import { PlanEditor } from "./PlanEditor";
 import { Setup } from "./Setup";
 import { RoomPanel, Sheet, stopHeight, type Stop } from "./Sheet";
 import { clockHour, formatHour, sunHeight } from "./sky";
@@ -66,6 +67,7 @@ export function App() {
   const wide = screen.width >= 860;
   const [stop, setStop] = useState<Stop>("half");
   const [setup, setSetup] = useState(false);
+  const [drawing, setDrawing] = useState(false);
 
   useEffect(() => {
     setStop((s) => (acOpen ? "tall" : s === "low" ? s : "half"));
@@ -125,7 +127,7 @@ export function App() {
       </div>
       <Sheet wide={wide} stop={stop} onStop={setStop} screen={screen.height}>
         {setup ? (
-          <div className="scroll"><Setup house={house} hub={hub} onClose={() => showSetup(false)} /></div>
+          <div className="scroll"><Setup house={house} hub={hub} onClose={() => showSetup(false)} onPlan={() => setDrawing(true)} /></div>
         ) : (
           <>
             {!acOpen && (sample || !devices.length) && (
@@ -138,6 +140,7 @@ export function App() {
           </>
         )}
       </Sheet>
+      {drawing && <PlanEditor onClose={() => { setDrawing(false); showSetup(false); }} />}
       <div className="messages" role="status">
         {!connected && <p>Lost contact with the dashboard. Trying again.</p>}
         {connected && hub.status === "unreachable" && <p>Home Assistant can't be reached. Trying again.</p>}

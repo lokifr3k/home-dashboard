@@ -48,7 +48,8 @@ Keep `home.db`: it holds your connection and your chosen devices.
 
 ## Change it
 
-- `backend/sample_house.json` holds the rooms, walls, furniture and devices, in metres.
+- To draw your own rooms, use **Settings > Draw your house** in the dashboard.
+- `backend/sample_house.json` holds the sample rooms, walls, furniture and devices, in metres.
   It is read only when `home.db` does not exist, so delete `home.db` after editing. That also removes the connection.
 - `backend/homeassistant.py` is the connection to Home Assistant.
 - `frontend/` is the dashboard source. You need Node.js only to change it: `npm install`, then `npm run build`.

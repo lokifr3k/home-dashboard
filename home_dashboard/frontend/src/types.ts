@@ -1,5 +1,5 @@
 export type Room = { id: string; name: string; bounds: [number, number, number, number]; floor: string };
-export type Opening = { type: "door" | "window" | "glass"; at: number; width: number; sill?: number };
+export type Opening = { type: "door" | "window" | "glass" | "gap"; at: number; width: number; sill?: number };
 export type Wall = {
   from: [number, number];
   to: [number, number];

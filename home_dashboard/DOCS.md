@@ -10,6 +10,19 @@
 There is nothing to connect and no token to make. Everyone who can log in to your
 Home Assistant can open the dashboard and control the devices on it.
 
+## Draw your house
+
+1. Open **Settings** (the gear) and choose **Draw your house**.
+2. Drag out a room, choose what kind it is, and type its width and length. Feet work too, such as `11'6`.
+3. Add its doors and windows, and drag them along the wall to the right spot.
+4. Press **Add room** for the next one. Rooms that touch share a wall.
+5. Press **Save**. Furniture is added for you, and you can turn it off for each room.
+
+For an L-shaped room, draw two rooms side by side and put **No wall** between them.
+To trace a plan, choose **Trace a picture**, then mark one length that you know.
+The plan and the picture stay in Home Assistant and are part of its backups.
+Devices stay in a room that keeps its name. Devices in a room you delete become hidden, and you can choose them again.
+
 ## Use it
 
 - Tap a room to move into it. Tap a device, or its tile, to switch it.

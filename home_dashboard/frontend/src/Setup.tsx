@@ -1,10 +1,10 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, House as HouseIcon } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { DeviceIcon } from "./icons";
 import type { Device, Entity, House, Hub } from "./types";
 
 /** Calls the dashboard. A failure carries the server's own explanation. */
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -135,7 +135,7 @@ function Choose({ house, onDone }: { house: House; onDone: () => void }) {
   );
 }
 
-export function Setup({ house, hub, onClose }: { house: House; hub: Hub; onClose: () => void }) {
+export function Setup({ house, hub, onClose, onPlan }: { house: House; hub: Hub; onClose: () => void; onPlan: () => void }) {
   const [editing, setEditing] = useState(false);
   const form = !hub.builtin && (hub.status === "none" || hub.status === "refused" || editing);
   const disconnect = async () => {
@@ -149,6 +149,7 @@ export function Setup({ house, hub, onClose }: { house: House; hub: Hub; onClose
   return (
     <div className="setup">
       <button className="back" onClick={onClose}><ArrowLeft size={18} aria-hidden />Back to the house</button>
+      <button className="edit-plan" onClick={onPlan}><HouseIcon size={20} aria-hidden /><span>Draw your house<small>Add rooms, doors and windows</small></span></button>
       <h1>{form ? "Connect Home Assistant" : "Your devices"}</h1>
       {form ? <Connect hub={hub} onDone={() => setEditing(false)} /> : <Choose key={hub.status} house={house} onDone={onClose} />}
       {hub.status !== "none" && !hub.builtin && (

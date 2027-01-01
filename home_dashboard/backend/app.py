@@ -17,6 +17,7 @@ from .drivers import DriverError, SimulatedDriver
 from .homeassistant import HomeAssistant, HubError, available, domain, limits_of, state_of
 from .models import ChosenDevice, HubSettings, read_command
 from .placement import place
+from .plan import Plan, build, plan_of_sample
 from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -114,8 +115,7 @@ class Home:
     def choose_devices(self, chosen: list[ChosenDevice]) -> None:
         chosen = list({c.entity: c for c in chosen}.values())
         rooms = {r["id"]: r["bounds"] for r in self.store.rooms()}
-        house = [min(b[0] for b in rooms.values()), min(b[1] for b in rooms.values()),
-                 max(b[2] for b in rooms.values()), max(b[3] for b in rooms.values())]
+        walls = self.store.walls()
         old = {d["id"]: d for d in self.store.devices()}
         kinds = []
         for c in chosen:
@@ -135,11 +135,31 @@ class Home:
             devices.append({
                 "id": c.entity, "room": c.room, "kind": kind, "driver": "homeassistant",
                 "name": raw["attributes"].get("friendly_name") or c.entity,
-                "place": place(kind, rooms[c.room], seen[spot], totals[spot], house), "config": {"entity": c.entity},
+                "place": place(kind, rooms[c.room], seen[spot], totals[spot], walls), "config": {"entity": c.entity},
                 "limits": limits, "state": state_of(raw, limits, before["state"]), "available": available(raw),
             })
             seen[spot] += 1
         self.store.replace_devices(devices)
+
+    def save_plan(self, plan: Plan) -> int:
+        """Puts the new plan in place. Devices stay in their room; returns how many lost theirs."""
+        rooms, walls, furniture = build(plan)
+        ids = {r["id"]: r for r in rooms}
+        names = {r["name"].casefold(): r for r in reversed(rooms)}
+        old = {r["id"]: r["name"].casefold() for r in self.store.rooms()}
+        before = self.store.devices()
+        kept = []
+        for d in before:
+            if room := ids.get(d["room"]) or names.get(old[d["room"]]):
+                kept.append({**d, "room": room["id"], "rev": d["rev"] + 1})
+        totals = Counter((d["room"], d["kind"]) for d in kept)
+        seen: Counter = Counter()
+        for d in kept:
+            spot = (d["room"], d["kind"])
+            d["place"] = place(d["kind"], ids[d["room"]]["bounds"], seen[spot], totals[spot], walls)
+            seen[spot] += 1
+        self.store.replace_house(plan.model_dump_json(), rooms, walls, furniture, kept)
+        return len(before) - len(kept)
 
     # Commands
 
@@ -265,6 +285,25 @@ def create_app(
         home.choose_devices(chosen)
         await home.broadcast({"type": "house", "house": home.house()})
         return {"devices": len(chosen)}
+
+    @app.get("/api/plan")
+    async def get_plan():
+        """The plan as the person drew it, or null while the sample house shows."""
+        store = app.state.home.store
+        saved = store.setting("plan")
+        return {"plan": json.loads(saved) if saved else None, "sample": plan_of_sample(store.sample())}
+
+    @app.put("/api/plan")
+    async def save_plan(body: dict = Body()):
+        home: Home = app.state.home
+        try:
+            plan = Plan.model_validate(body)
+        except ValidationError as e:
+            first = e.errors()[0]
+            raise HTTPException(422, str(first["ctx"]["error"]) if first["type"] == "value_error" else "That plan can't be saved.") from e
+        lost = home.save_plan(plan)
+        await home.broadcast({"type": "house", "house": home.house()})
+        return {"lost": lost}
 
     @app.websocket("/ws")
     async def live(ws: WebSocket):

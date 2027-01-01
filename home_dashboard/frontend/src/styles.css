@@ -200,6 +200,8 @@ section:first-of-type h3 { margin-top: 8px; }
 .setup label { display: grid; gap: 6px; font-weight: 560; }
 .setup input:not([type="checkbox"]), .setup select { font: inherit; font-weight: 400; color: var(--ink); background: var(--control); border: 1.5px solid var(--soft); border-radius: 10px; min-height: 46px; padding: 0 12px; width: 100%; }
 .setup .problem { color: var(--ink); background: rgb(255 180 94 / 0.2); padding: 10px 14px; border-radius: 10px; margin: 0; }
+.edit-plan { width: 100%; min-height: 60px; margin: 4px 0 22px; padding: 0 16px; display: flex; align-items: center; gap: 14px; text-align: left; border-radius: 16px; background: rgb(78 164 255 / 0.16); font-weight: 600; line-height: 1.3; }
+.edit-plan small { display: block; font-size: 0.875rem; font-weight: 400; color: var(--soft); }
 .primary { min-height: 48px; width: 100%; border-radius: 14px; background: var(--ink); color: #171c33; font-weight: 600; }
 .setup .plain { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .picks { margin-top: 20px; }
@@ -227,3 +229,52 @@ section:first-of-type h3 { margin-top: 8px; }
 @keyframes unroll { from { opacity: 0; transform: scaleX(0.6); } }
 @keyframes turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* The house plan editor */
+.editor { position: fixed; inset: 0; z-index: 40; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: #10152b; padding-top: env(safe-area-inset-top); }
+.editor .bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.editor h1 { flex: 1; font-size: 1.25rem; letter-spacing: -0.01em; }
+.editor .round { background: #262d4d; }
+.editor button:disabled { opacity: 0.4; }
+.save-plan, .draw { height: 44px; padding: 0 18px 0 14px; border-radius: 22px; display: flex; align-items: center; gap: 7px; font-weight: 640; background: var(--lamp); color: var(--lamp-ink); }
+.board { position: relative; overflow: hidden; background: #171d38; }
+.board svg { display: block; }
+.board > svg { width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.board > svg[data-tool="draw"], .board > svg[data-tool="scale"] { cursor: crosshair; }
+.draw { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: #fff; color: #171c33; box-shadow: 0 4px 18px rgb(0 0 0 / 0.35); }
+.fit { position: absolute; right: 14px; bottom: 14px; }
+.room rect { stroke: #f1f2f8; stroke-width: 4; }
+.room[data-rail="true"] rect { stroke-dasharray: 7 5; stroke-width: 2.5; }
+.room[data-chosen="true"] rect { stroke: var(--cool); }
+.room[data-clash="true"] rect { fill: #b2303c; stroke: #ff8b93; }
+.board > svg[data-tool="move"] .room rect { cursor: move; }
+.board > svg:not([data-tool="move"]) .room { pointer-events: none; }
+.room-name { fill: #fff; font-size: 14px; font-weight: 620; text-anchor: middle; dominant-baseline: middle; pointer-events: none; paint-order: stroke; stroke: rgb(16 21 43 / 0.55); stroke-width: 3px; }
+.room-name .size { font-size: 12px; font-weight: 500; }
+.opening .gap { stroke: #171d38; stroke-width: 6; }
+.opening .mark { stroke: #ffb45e; stroke-width: 5; }
+.opening[data-kind="window"] .mark, .opening[data-kind="glass"] .mark { stroke: #7cc0ff; }
+.opening[data-kind="glass"] .mark { stroke-width: 8; }
+.opening[data-kind="gap"] .gap { stroke: #aab2d0; stroke-dasharray: 2 6; }
+.opening[data-chosen="true"] .mark, .opening[data-chosen="true"][data-kind="gap"] .gap { stroke: #fff; stroke-width: 9; }
+.opening .grab { stroke: transparent; stroke-width: 30; cursor: pointer; }
+.grip { cursor: crosshair; }
+.grip .dot { fill: #fff; stroke: var(--cool); stroke-width: 3; }
+.ruler { stroke: #ff4d6d; stroke-width: 3; fill: #ff4d6d; }
+.side { max-height: 46vh; overflow: auto; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; line-height: 1.45; }
+.side h2 { font-size: 1.0625rem; }
+.side p { color: var(--soft); font-size: 0.9375rem; }
+.side .problem { color: var(--ink); background: rgb(255 180 94 / 0.2); padding: 10px 14px; border-radius: 10px; }
+.side .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.side label { display: grid; gap: 5px; font-size: 0.875rem; font-weight: 560; }
+.side input:not([type="checkbox"]), .side select { font: inherit; font-size: 1rem; font-weight: 400; color: var(--ink); background: #232a49; border: 1.5px solid #6d7699; border-radius: 10px; height: 44px; padding: 0 10px; width: 100%; min-width: 0; }
+.metres { display: flex; align-items: center; gap: 8px; color: var(--soft); }
+.side .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.side .row button { min-height: 44px; padding: 0 13px; border-radius: 12px; background: #262d4d; display: flex; align-items: center; gap: 7px; font-size: 0.9375rem; font-weight: 560; }
+.side .tick { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 8px; font-size: 0.9375rem; }
+.tick input { width: 20px; height: 20px; }
+@media (min-width: 860px) {
+  .editor { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 360px; }
+  .editor .bar { grid-column: 1 / 3; }
+  .side { max-height: none; }
+}

@@ -22,6 +22,8 @@ function piecesOf(wall: Wall, length: number, thickness: number): Piece[] {
   for (const o of [...wall.openings].sort((a, b) => a.at - b.at)) {
     const start = o.at - o.width / 2;
     pieces.push({ x: (cursor + start) / 2, length: start - cursor, bottom: 0, top: FULL });
+    cursor = o.at + o.width / 2;
+    if (o.type === "gap") continue;
     const sill = o.type === "window" ? (o.sill ?? 0.85) : 0;
     if (sill) pieces.push({ x: o.at, length: o.width, bottom: 0, top: sill });
     if (o.type !== "door") pieces.push({ x: o.at, length: o.width, bottom: sill, top: 2.1, glass: true });
@@ -32,7 +34,6 @@ function piecesOf(wall: Wall, length: number, thickness: number): Piece[] {
       for (const y of [sill, 2.1 - bar]) pieces.push({ x: o.at, length: o.width, bottom: y, top: y + bar, frame: true });
     }
     pieces.push({ x: o.at, length: o.width, bottom: 2.1, top: FULL });
-    cursor = o.at + o.width / 2;
   }
   const end = length + thickness / 2;
   pieces.push({ x: (cursor + end) / 2, length: end - cursor, bottom: 0, top: FULL });

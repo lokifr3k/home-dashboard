@@ -75,7 +75,7 @@ function CameraRig({ house, view, insets }: { house: HouseData; view: View; inse
   useEffect(() => {
     const c = new OrbitControls(camera, gl.domElement);
     c.minDistance = 3;
-    c.maxDistance = 60;
+    c.maxDistance = 150;
     c.maxPolarAngle = 1.42;
     c.dampingFactor = 0.09;
     c.enableDamping = !calm.matches;
@@ -146,7 +146,12 @@ const sunshine = { night: "#8fa6ff", dusk: "#ffab7a", day: "#fff2dc" };
 const glass = { night: "#26367c", dusk: "#c48f9c", day: "#8fc3f5" };
 const slab = { night: "#454a72", dusk: "#a79aa6", day: "#e6e2dc" };
 
-function Daylight() {
+function Daylight({ house }: { house: HouseData }) {
+  const { x, z, reach } = useMemo(() => {
+    const [x0, z0] = [Math.min(...house.rooms.map((r) => r.bounds[0])), Math.min(...house.rooms.map((r) => r.bounds[1]))];
+    const [x1, z1] = [Math.max(...house.rooms.map((r) => r.bounds[2])), Math.max(...house.rooms.map((r) => r.bounds[3]))];
+    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, reach: Math.max(11, Math.hypot(x1 - x0, z1 - z0) / 2 + 3) };
+  }, [house]);
   const hour = useStore((s) => s.hour);
   const invalidate = useThree((s) => s.invalidate);
   const fill = useRef<THREE.HemisphereLight>(null);
@@ -154,9 +159,10 @@ function Daylight() {
   const floor = useRef<THREE.ShadowMaterial>(null);
   const aimAt = useMemo(() => {
     const o = new THREE.Object3D();
-    o.position.set(5, 0, 4.5);
+    o.position.set(x, 0, z);
+    o.updateMatrixWorld();
     return o;
-  }, []);
+  }, [x, z]);
 
   useEffect(() => {
     invalidate();
@@ -174,7 +180,8 @@ function Daylight() {
     // By day the sun crosses from east to west; by night the moon stays put.
     const across = THREE.MathUtils.clamp((sky.hour - 12) / 6, -1, 1);
     const low = Math.max(0.35, sunHeight(sky.hour));
-    sun.current!.position.set(5 - across * 10 * day - 5 * sky.night, 5 + 9 * (sky.night > 0.5 ? 0.9 : low), 15);
+    const far = reach / 11;
+    sun.current!.position.set(x - (across * 10 * day + 5 * sky.night) * far, (5 + 9 * (sky.night > 0.5 ? 0.9 : low)) * far, z + 10.5 * far);
     shade(sunshine, sun.current!.color);
     sun.current!.intensity = 0.5 + 1.9 * day;
     floor.current!.opacity = 0.34 - 0.18 * day;
@@ -188,6 +195,7 @@ function Daylight() {
       <hemisphereLight ref={fill} />
       <primitive object={aimAt} />
       <directionalLight
+        key={reach} // the shadow camera is set up once
         ref={sun}
         target={aimAt}
         castShadow
@@ -195,14 +203,14 @@ function Daylight() {
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-radius={5}
-        shadow-camera-left={-11}
-        shadow-camera-right={11}
-        shadow-camera-top={11}
-        shadow-camera-bottom={-11}
-        shadow-camera-far={44}
+        shadow-camera-left={-reach}
+        shadow-camera-right={reach}
+        shadow-camera-top={reach}
+        shadow-camera-bottom={-reach}
+        shadow-camera-far={reach * 4}
       />
-      <mesh rotation-x={-Math.PI / 2} position={[5, -0.36, 4.5]} receiveShadow>
-        <planeGeometry args={[80, 80]} />
+      <mesh rotation-x={-Math.PI / 2} position={[x, -0.36, z]} receiveShadow>
+        <planeGeometry args={[240, 240]} />
         <shadowMaterial ref={floor} />
       </mesh>
     </>
@@ -212,8 +220,8 @@ function Daylight() {
 export function Scene({ house, devices, view, insets }: { house: HouseData; devices: Device[]; view: View; insets: Insets }) {
   return (
     <>
-      <Canvas shadows="percentage" frameloop="demand" dpr={[1, 2]} gl={{ alpha: true }} camera={{ fov: FOV, near: 0.5, far: 140, manual: true }}>
-        <Daylight />
+      <Canvas shadows="percentage" frameloop="demand" dpr={[1, 2]} gl={{ alpha: true }} camera={{ fov: FOV, near: 0.5, far: 300, manual: true }}>
+        <Daylight house={house} />
         <House house={house} />
         <Devices devices={devices} rooms={house.rooms} />
         <CameraRig house={house} view={view} insets={insets} />

@@ -61,25 +61,45 @@ class Store:
                 "INSERT INTO house VALUES (1, ?, ?)",
                 (seed["name"], self._plan(seed)),
             )
-            for i, r in enumerate(seed["rooms"]):
-                self.db.execute(
-                    "INSERT INTO rooms VALUES (?, ?, ?, ?, ?)",
-                    (r["id"], i, r["name"], json.dumps(r["bounds"]), r["floor"]),
-                )
+            self._add_rooms(seed["rooms"])
         self.use_sample_devices()
 
+    def _add_rooms(self, rooms: list[dict]) -> None:
+        self.db.executemany("INSERT INTO rooms VALUES (?, ?, ?, ?, ?)",
+                            [(r["id"], i, r["name"], json.dumps(r["bounds"]), r["floor"]) for i, r in enumerate(rooms)])
+
     def use_sample_devices(self) -> None:
-        self.replace_devices(self._seed()["devices"])
+        """The sample devices belong in the sample house, so a plan of one's own starts without any."""
+        self.replace_devices([] if self.setting("plan") else self._seed()["devices"])
+
+    def sample(self) -> dict:
+        return self._seed()
+
+    def replace_house(self, plan: str, rooms: list[dict], walls: list[dict], furniture: list[dict], devices: list[dict]) -> None:
+        """Saves a plan of one's own: as drawn, and as the 3D house needs it. All of it or nothing."""
+        with self.db:
+            self.db.execute("DELETE FROM devices")
+            self.db.execute("DELETE FROM rooms")
+            self._add_rooms(rooms)
+            self.db.execute("UPDATE house SET name = 'Home', plan = ?", (json.dumps({"walls": walls, "furniture": furniture}),))
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES ('plan', ?)", (plan,))
+            self._add_devices(devices)
+
+    def walls(self) -> list[dict]:
+        return json.loads(self.db.execute("SELECT plan FROM house").fetchone()["plan"])["walls"]
 
     def replace_devices(self, devices: list[dict]) -> None:
         with self.db:
             self.db.execute("DELETE FROM devices")
-            self.db.executemany(
-                "INSERT INTO devices VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
-                [(d["id"], i, d["room"], d["name"], d["kind"], d.get("look"), json.dumps(d["place"]), d["driver"],
-                  json.dumps(d.get("config", {})), json.dumps(d.get("limits", {})), json.dumps(d["state"]),
-                  d.get("available", True)) for i, d in enumerate(devices)],
-            )
+            self._add_devices(devices)
+
+    def _add_devices(self, devices: list[dict]) -> None:
+        self.db.executemany(
+            "INSERT INTO devices VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(d["id"], i, d["room"], d["name"], d["kind"], d.get("look"), json.dumps(d["place"]), d["driver"],
+              json.dumps(d.get("config", {})), json.dumps(d.get("limits", {})), json.dumps(d["state"]),
+              d.get("available", True), d.get("rev", 0)) for i, d in enumerate(devices)],
+        )
 
     def house(self) -> dict:
         row = self.db.execute("SELECT name, plan FROM house").fetchone()

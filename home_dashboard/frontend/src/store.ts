@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { create } from "zustand";
-import type { Changes, Device, House, Hub } from "./types";
+import type { Changes, Device, House, Hub, Room } from "./types";
 
 type Pending = { key: number; id: string; changes: Changes };
 /** What the camera shows: the whole house, the plan from above, or one room. */
@@ -143,7 +143,8 @@ export function connect() {
       const message = JSON.parse(e.data);
       if (message.type === "house") {
         const { devices, hub, ...house } = message.house;
-        useStore.setState({ house, hub, confirmed: devices });
+        // A room that was deleted in the plan editor can't stay open.
+        useStore.setState((s) => ({ house, hub, confirmed: devices, view: s.view.kind === "room" && !house.rooms.some((r: Room) => r.id === (s.view as { id: string }).id) ? { kind: "house" } : s.view }));
       } else if (message.type === "hub") useStore.setState({ hub: message.hub });
       else if (message.type === "device") receive(message.device);
     };
