@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- Hide the name of a single room: open it under **Draw your house** and untick **Show name in the 3D view**.
+
 ## 1.2.1
 
 - Hide or show the room names with the tag button next to the map button. Each phone or computer remembers its own choice.

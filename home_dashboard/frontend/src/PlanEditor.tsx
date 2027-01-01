@@ -9,7 +9,7 @@ type OpeningType = "door" | "window" | "glass" | "gap";
 type PlanOpening = { type: OpeningType; side: Side; at: number; width: number };
 type RoomType = "living" | "bedroom" | "kitchen" | "bathroom" | "dining" | "office" | "store" | "lift" | "balcony" | "other";
 type Box = [number, number, number, number];
-type PlanRoom = { id: string; name: string; type: RoomType; bounds: Box; furnished: boolean; openings: PlanOpening[]; floor?: string | null; furniture?: Item[] | null; walled?: Side[] };
+type PlanRoom = { id: string; name: string; type: RoomType; bounds: Box; furnished: boolean; openings: PlanOpening[]; floor?: string | null; furniture?: Item[] | null; walled?: Side[]; named?: boolean };
 /** Furniture is measured from the top left corner of its room, so it moves with it. */
 type Item = { type: string; at: [number, number]; size: [number, number]; turn: 0 | 90 | 180 | 270; tone?: string };
 type PlanDevice = { id: string; name: string; kind: Device["kind"]; look: string | null; room: string; at: [number, number] };
@@ -617,6 +617,7 @@ export function PlanEditor({ onClose }: { onClose: () => void }) {
           <Metres label="Length" value={round(room.bounds[3] - room.bounds[1])} onChange={(l) => editRoom((r) => ({ ...r, bounds: [r.bounds[0], r.bounds[1], r.bounds[2], round(r.bounds[1] + clamp(l, SMALLEST, 50))] }))} />
           <label>Floor<select value={room.floor ?? ""} onChange={(e) => editRoom((r) => ({ ...r, floor: e.target.value || null }))}><option value="">Usual for this room</option>{floorNames.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
         </div>
+        <label className="tick"><input type="checkbox" checked={room.named ?? true} onChange={(e) => editRoom((r) => ({ ...r, named: e.target.checked }))} />Show name in the 3D view</label>
         {room.type === "balcony" && (
           <div className="row sides">
             <span>Wall instead of railing:</span>

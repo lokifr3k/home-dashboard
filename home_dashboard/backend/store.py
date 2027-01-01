@@ -113,7 +113,10 @@ class Store:
 
     def house(self) -> dict:
         row = self.db.execute("SELECT name, plan FROM house").fetchone()
-        return {"name": row["name"], "rooms": self.rooms(), **json.loads(row["plan"]), "devices": self.devices()}
+        plan = json.loads(self.setting("plan") or '{"rooms": []}')
+        unnamed = {r["id"] for r in plan["rooms"] if not r.get("named", True)}
+        rooms = [{**r, "named": r["id"] not in unnamed} for r in self.rooms()]
+        return {"name": row["name"], "rooms": rooms, **json.loads(row["plan"]), "devices": self.devices()}
 
     def rooms(self) -> list[dict]:
         return [

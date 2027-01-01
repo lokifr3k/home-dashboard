@@ -119,6 +119,13 @@ def test_furniture_and_devices_stay_where_they_were_put(client):
     assert client.get("/api/plan").json()["devices"][0]["at"] == [1.0, 0.5]
 
 
+def test_a_room_can_hide_its_name(client):
+    assert all(r["named"] for r in client.get("/api/house").json()["rooms"])
+    rooms = [room("a", [0, 0, 3, 3]), room("b", [3, 0, 6, 3], named=False)]
+    assert client.put("/api/plan", json={"rooms": rooms}).status_code == 200
+    assert [r["named"] for r in client.get("/api/house").json()["rooms"]] == [True, False]
+
+
 def test_plan_from_the_first_editor_version_is_kept(tmp_path):
     plan = Plan.model_validate({"rooms": [room("a", [0, 0, 4, 4], "balcony", furnished=False)]})
     with TestClient(create_app(db_path=tmp_path / "t.db")) as c:

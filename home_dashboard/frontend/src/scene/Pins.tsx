@@ -110,7 +110,7 @@ export function PinLayer({ devices, rooms, view }: { devices: Device[]; rooms: R
     <div className="pins">
       {view.kind === "room"
         ? devices.filter((d) => d.room === view.id).map((d) => <DevicePin key={d.id} device={d} rooms={rooms} />)
-        : names && rooms.map((r) => <RoomPin key={r.id} room={r} devices={devices.filter((d) => d.room === r.id)} />)}
+        : names && rooms.filter((r) => r.named).map((r) => <RoomPin key={r.id} room={r} devices={devices.filter((d) => d.room === r.id)} />)}
       {held && <Dimmer key={held.id} device={held} />}
     </div>
   );

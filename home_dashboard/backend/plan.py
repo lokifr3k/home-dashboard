@@ -44,6 +44,7 @@ class PlanRoom(Strict):
     openings: Annotated[list[PlanOpening], Field(max_length=30)] = []
     floor: Floor | None = None  # None: what suits the type
     furniture: Annotated[list[PlanItem], Field(max_length=60)] | None = None  # None: placed automatically
+    named: bool = True  # shows its name over the house
     walled: list[Side] = []  # sides of a balcony with a wall where a railing would be
 
 

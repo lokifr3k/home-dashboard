@@ -1,4 +1,4 @@
-export type Room = { id: string; name: string; bounds: [number, number, number, number]; floor: string };
+export type Room = { id: string; name: string; bounds: [number, number, number, number]; floor: string; named: boolean };
 export type Opening = { type: "door" | "window" | "glass" | "gap"; at: number; width: number; sill?: number };
 export type Wall = {
   from: [number, number];
