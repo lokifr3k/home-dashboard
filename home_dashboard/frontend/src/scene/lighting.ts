@@ -147,11 +147,53 @@ const tiles = () =>
     }
   });
 
+/** Small brown squares on terracotta, as on many terraces. */
+const checks = () =>
+  draw(512, (g) => {
+    const roll = dice(5);
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 512, 512);
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) {
+      g.fillStyle = `rgba(90,35,15,${(x + y) % 2 ? 0.05 + roll() * 0.05 : 0.17 + roll() * 0.06})`;
+      g.fillRect(x * 64, y * 64, 64, 64);
+    }
+    g.fillStyle = "rgba(70,30,15,.4)";
+    g.fillRect(0, 0, 3, 512);
+    g.fillRect(0, 0, 512, 3);
+  });
+
+const veins = () =>
+  draw(1024, (g) => {
+    const roll = dice(23);
+    g.fillStyle = "#fdfcfa";
+    g.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 46; i++) {
+      g.strokeStyle = `rgba(150,105,70,${0.06 + roll() * 0.2})`;
+      g.lineWidth = 0.8 + roll() * 2.2;
+      let [x, y] = [roll() * 1024, roll() * 1024];
+      let way = roll() * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let n = 0; n < 9; n++) {
+        way += roll() * 1.3 - 0.65;
+        g.lineTo((x += Math.cos(way) * 42), (y += Math.sin(way) * 42));
+      }
+      g.stroke();
+    }
+    g.fillStyle = "rgba(120,100,80,.16)";
+    g.fillRect(0, 0, 1024, 2);
+    g.fillRect(0, 0, 2, 1024);
+  });
+
 export const floors: Record<string, { material: () => THREE.MeshStandardMaterial; metres: number }> = {
   wood: { material: () => houseMaterial({ color: "#c99b69", map: planks(), roughness: 0.7 }), metres: 1.9 },
   walnut: { material: () => houseMaterial({ color: "#8a5a3c", map: planks(), roughness: 0.7 }), metres: 1.9 },
   tile: { material: () => houseMaterial({ color: "#c6cad6", map: tiles(), roughness: 0.55 }), metres: 1.2 },
   wet: { material: () => houseMaterial({ color: "#a9b6cb", map: tiles(), roughness: 0.45 }), metres: 0.9 },
+  lightwood: { material: () => houseMaterial({ color: "#c9b795", map: planks(), roughness: 0.75 }), metres: 1.9 },
+  marble: { material: () => houseMaterial({ color: "#e9e2d5", map: veins(), roughness: 0.35 }), metres: 2.6 },
+  greystone: { material: () => houseMaterial({ color: "#8f9299", map: tiles(), roughness: 0.45 }), metres: 1.8 },
+  terracotta: { material: () => houseMaterial({ color: "#c78565", map: checks(), roughness: 0.75 }), metres: 1.2 },
   stone: { material: () => houseMaterial({ color: "#a4a7b3", map: tiles(), roughness: 0.8 }), metres: 1.4 },
 };
 
@@ -185,6 +227,17 @@ export const materials = {
   navy: houseMaterial({ color: "#3f4f94" }),
   leather: houseMaterial({ color: "#c8703a", roughness: 0.65 }),
   leatherDark: houseMaterial({ color: "#ad5c2d", roughness: 0.65 }),
+  maroon: houseMaterial({ color: "#7a2732", roughness: 0.55 }),
+  maroonDark: houseMaterial({ color: "#611d28", roughness: 0.55 }),
+  brown: houseMaterial({ color: "#8a6044", roughness: 0.7 }),
+  brownDark: houseMaterial({ color: "#6f4a33", roughness: 0.7 }),
+  grey: houseMaterial({ color: "#8d919c" }),
+  greyDark: houseMaterial({ color: "#737783" }),
+  cream: houseMaterial({ color: "#e2d6c1" }),
+  creamDark: houseMaterial({ color: "#cdbfa6" }),
+  kerb: houseMaterial({ color: "#a8583a", roughness: 0.75 }),
+  pane: new THREE.MeshBasicMaterial({ color: "#cfe6f7", transparent: true, opacity: 0.28, depthWrite: false }),
+  screen: houseMaterial({ color: "#10131f", roughness: 0.25 }),
   rug: houseMaterial({ map: rugLines() }),
   white: houseMaterial({ color: "#f6f6f8", roughness: 0.45 }),
   counter: houseMaterial({ color: "#2a2f45", roughness: 0.6 }),

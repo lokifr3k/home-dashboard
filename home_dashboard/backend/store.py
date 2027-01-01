@@ -3,7 +3,9 @@ import json
 import sqlite3
 from pathlib import Path
 
-VERSION = 3
+from .plan import Plan, build
+
+VERSION = 4
 SCHEMA = """
 CREATE TABLE house (id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL, plan TEXT NOT NULL);
 CREATE TABLE rooms (
@@ -24,7 +26,7 @@ class Store:
         self.db = sqlite3.connect(db_path)
         self.db.row_factory = sqlite3.Row
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 2:
+        if version in (2, 3):
             self._refresh_house()
         elif version != VERSION:
             # Only the first release is older than 2, and it held nothing but the sample house.
@@ -40,7 +42,15 @@ class Store:
         return json.loads(self.seed_path.read_text(encoding="utf-8"))
 
     def _refresh_house(self) -> None:
-        """Version 3 redrew the sample house. The connection and the chosen devices stay."""
+        """Versions 3 and 4 draw houses differently. The connection, the plan and the devices stay."""
+        if plan := self.setting("plan"):
+            rooms, walls, furniture = build(Plan.model_validate_json(plan))
+            with self.db:
+                self.db.execute("UPDATE house SET plan = ?", (json.dumps({"walls": walls, "furniture": furniture}),))
+                for r in rooms:
+                    self.db.execute("UPDATE rooms SET floor = ? WHERE id = ?", (r["floor"], r["id"]))
+            self.db.execute(f"PRAGMA user_version = {VERSION}")
+            return
         seed = self._seed()
         with self.db:
             self.db.execute("UPDATE house SET plan = ?", (self._plan(seed),))

@@ -7,7 +7,7 @@ export type Wall = {
   rail?: boolean;
   openings: Opening[];
 };
-export type Furniture = { type: string; at: [number, number]; size: [number, number]; height?: number; turn?: number };
+export type Furniture = { type: string; at: [number, number]; size: [number, number]; height?: number; turn?: number; tone?: string };
 
 type Base = { /** "simulated" for the sample devices */ driver: string; id: string; room: string; name: string; look: string | null; /** x, height, z, and the way it faces in degrees */
   place: [number, number, number, number?]; available: boolean; rev: number };

@@ -16,8 +16,8 @@ from pydantic import ValidationError
 from .drivers import DriverError, SimulatedDriver
 from .homeassistant import HomeAssistant, HubError, available, domain, limits_of, state_of
 from .models import ChosenDevice, HubSettings, read_command
-from .placement import place
-from .plan import Plan, build, plan_of_sample
+from .placement import place, place_at
+from .plan import Plan, build, furniture_of, plan_of_sample, walls_of
 from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,6 +126,7 @@ class Home:
                          else {"climate": "ac", "input_boolean": "switch"}.get(domain(c.entity), domain(c.entity)))
         totals = Counter(zip((c.room for c in chosen), kinds))
         seen: Counter = Counter()
+        places = json.loads(self.store.setting("plan") or "{}").get("places", {})
         devices = []
         for c, kind in zip(chosen, kinds):
             raw = self.hub.states[c.entity]
@@ -135,7 +136,8 @@ class Home:
             devices.append({
                 "id": c.entity, "room": c.room, "kind": kind, "driver": "homeassistant",
                 "name": raw["attributes"].get("friendly_name") or c.entity,
-                "place": place(kind, rooms[c.room], seen[spot], totals[spot], walls), "config": {"entity": c.entity},
+                "place": place_at(kind, rooms[c.room], put["at"]) if (put := places.get(c.entity)) and put["room"] == c.room
+                else place(kind, rooms[c.room], seen[spot], totals[spot], walls), "config": {"entity": c.entity},
                 "limits": limits, "state": state_of(raw, limits, before["state"]), "available": available(raw),
             })
             seen[spot] += 1
@@ -156,7 +158,10 @@ class Home:
         seen: Counter = Counter()
         for d in kept:
             spot = (d["room"], d["kind"])
-            d["place"] = place(d["kind"], ids[d["room"]]["bounds"], seen[spot], totals[spot], walls)
+            put = plan.places.get(d["id"])
+            bounds = ids[d["room"]]["bounds"]
+            d["place"] = (place_at(d["kind"], bounds, put.at) if put and put.room == d["room"]
+                          else place(d["kind"], bounds, seen[spot], totals[spot], walls))
             seen[spot] += 1
         self.store.replace_house(plan.model_dump_json(), rooms, walls, furniture, kept)
         return len(before) - len(kept)
@@ -291,17 +296,30 @@ def create_app(
         """The plan as the person drew it, or null while the sample house shows."""
         store = app.state.home.store
         saved = store.setting("plan")
-        return {"plan": json.loads(saved) if saved else None, "sample": plan_of_sample(store.sample())}
+        corner = {r["id"]: r["bounds"] for r in store.rooms()}
+        devices = [{"id": d["id"], "name": d["name"], "kind": d["kind"], "look": d["look"], "room": d["room"],
+                    "at": [round(d["place"][0] - corner[d["room"]][0], 2), round(d["place"][2] - corner[d["room"]][1], 2)]}
+                   for d in store.devices()]
+        return {"plan": json.loads(saved) if saved else None, "sample": plan_of_sample(store.sample()), "devices": devices}
+
+    def read_plan(body: dict) -> Plan:
+        try:
+            return Plan.model_validate(body)
+        except ValidationError as e:
+            first = e.errors()[0]
+            raise HTTPException(422, str(first["ctx"]["error"]) if first["type"] == "value_error" else "That plan can't be used.") from e
+
+    @app.post("/api/plan/try")
+    async def try_plan(body: dict = Body()):
+        """Checks a plan and furnishes its rooms, without saving anything."""
+        plan = read_plan(body)
+        walls = walls_of(plan.rooms)
+        return {"plan": plan.model_dump(), "furniture": {r.id: furniture_of(r, walls) for r in plan.rooms}}
 
     @app.put("/api/plan")
     async def save_plan(body: dict = Body()):
         home: Home = app.state.home
-        try:
-            plan = Plan.model_validate(body)
-        except ValidationError as e:
-            first = e.errors()[0]
-            raise HTTPException(422, str(first["ctx"]["error"]) if first["type"] == "value_error" else "That plan can't be saved.") from e
-        lost = home.save_plan(plan)
+        lost = home.save_plan(read_plan(body))
         await home.broadcast({"type": "house", "house": home.house()})
         return {"lost": lost}
 

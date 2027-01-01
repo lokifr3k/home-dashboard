@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { endedHold, pressLight } from "../hold";
 import { sky } from "../sky";
 import { tapInHouse } from "../store";
-import type { AcDevice, Device, FanDevice, Room, SwitchDevice } from "../types";
+import type { AcDevice, Device, FanDevice, Furniture, Room, SwitchDevice } from "../types";
 import { calm, easeStep, useAmbient } from "./ambient";
 import { fadeLamps, lampGlow, materials, placeLamps, softSpot } from "./lighting";
 
@@ -201,7 +201,10 @@ function Plugged({ device }: { device: SwitchDevice }) {
   );
 }
 
-export function Devices({ devices, rooms }: { devices: Device[]; rooms: Room[] }) {
+export function Devices({ devices, rooms, furniture }: { devices: Device[]; rooms: Room[]; furniture: Furniture[] }) {
+  // A TV unit comes with its TV, so the sample TV plug is then only a plug.
+  const hasTv = (d: Device) =>
+    rooms.some(({ id, bounds: [x0, z0, x1, z1] }) => id === d.room && furniture.some((f) => f.type === "tvunit" && f.at[0] > x0 && f.at[0] < x1 && f.at[1] > z0 && f.at[1] < z1));
   const lights = devices.filter((d) => d.kind === "light");
   placeLamps(lights, rooms);
   useFrame(({ invalidate }, delta) => {
@@ -225,7 +228,7 @@ export function Devices({ devices, rooms }: { devices: Device[]; rooms: Room[] }
       {d.kind === "light" && <Lamp index={lights.indexOf(d)} />}
       {d.kind === "fan" && <CeilingFan device={d} />}
       {d.kind === "ac" && <AirConditioner device={d} />}
-      {d.kind === "switch" && <Plugged device={d} />}
+      {d.kind === "switch" && <Plugged device={d.look === "tv" && hasTv(d) ? { ...d, look: null } : d} />}
       {/* A finger is bigger than a lamp, so the tappable area is too. */}
       <mesh>
         <sphereGeometry args={[d.kind === "light" ? 0.5 : 0.36, 8, 6]} />

@@ -223,7 +223,7 @@ export function Scene({ house, devices, view, insets }: { house: HouseData; devi
       <Canvas shadows="percentage" frameloop="demand" dpr={[1, 2]} gl={{ alpha: true }} camera={{ fov: FOV, near: 0.5, far: 300, manual: true }}>
         <Daylight house={house} />
         <House house={house} />
-        <Devices devices={devices} rooms={house.rooms} />
+        <Devices devices={devices} rooms={house.rooms} furniture={house.furniture} />
         <CameraRig house={house} view={view} insets={insets} />
         <PinTracker />
       </Canvas>

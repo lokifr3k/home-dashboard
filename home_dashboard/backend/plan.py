@@ -7,7 +7,14 @@ from .models import Strict, Text
 
 Metres = Annotated[float, Field(ge=-100, le=100, allow_inf_nan=False)]
 Side = Literal["n", "s", "w", "e"]
-FLOORS = {"living": "wood", "bedroom": "walnut", "kitchen": "tile", "bathroom": "wet", "balcony": "stone", "other": "wood"}
+RoomType = Literal["living", "bedroom", "kitchen", "bathroom", "dining", "office", "store", "lift", "balcony", "other"]
+FLOORS = {"living": "wood", "bedroom": "walnut", "kitchen": "tile", "bathroom": "wet", "dining": "greystone", "office": "wood",
+          "store": "tile", "lift": "greystone", "balcony": "terracotta", "other": "wood"}
+Floor = Literal["wood", "lightwood", "walnut", "marble", "tile", "greystone", "wet", "stone", "terracotta"]
+ItemType = Literal["sofa", "cornersofa", "armchair", "table", "tvunit", "rug", "dining", "chair", "desk", "officechair", "bed",
+                   "sidetable", "wardrobe", "display", "cabinet", "shoes", "counter", "island", "fridge", "washer", "toilet", "basin",
+                   "shower", "swing", "plant", "lift"]
+HEIGHTS = {"table": 0.38, "cabinet": 0.45, "shoes": 1.0}
 ALIGN = 0.12  # walls closer together than this are one wall
 SMALLEST, LARGEST = 0.5, 60
 
@@ -19,13 +26,31 @@ class PlanOpening(Strict):
     width: Annotated[float, Field(ge=0.3, le=30)]
 
 
+class PlanItem(Strict):
+    """A piece of furniture. `at` is its middle, from the top left corner of the room."""
+    type: ItemType
+    at: Annotated[list[Metres], Field(min_length=2, max_length=2)]
+    size: Annotated[list[Annotated[float, Field(ge=0.1, le=10)]], Field(min_length=2, max_length=2)]
+    turn: Literal[0, 90, 180, 270] = 0
+    tone: Literal["blue", "maroon", "brown", "grey", "cream"] | None = None
+
+
 class PlanRoom(Strict):
     id: Annotated[str, Field(min_length=1, max_length=60)]
     name: Annotated[str, Field(min_length=1, max_length=60)]
-    type: Literal["living", "bedroom", "kitchen", "bathroom", "balcony", "other"]
+    type: RoomType
     bounds: Annotated[list[Metres], Field(min_length=4, max_length=4)]  # left, top, right, bottom
     furnished: bool = True
     openings: Annotated[list[PlanOpening], Field(max_length=30)] = []
+    floor: Floor | None = None  # None: what suits the type
+    furniture: Annotated[list[PlanItem], Field(max_length=60)] | None = None  # None: placed automatically
+    walled: list[Side] = []  # sides of a balcony with a wall where a railing would be
+
+
+class Spot(Strict):
+    """Where the person put a lamp or another device, from the top left corner of its room."""
+    room: Annotated[str, Field(max_length=60)]
+    at: Annotated[list[Metres], Field(min_length=2, max_length=2)]
 
 
 class Picture(Strict):
@@ -38,6 +63,7 @@ class Picture(Strict):
 class Plan(Strict):
     rooms: Annotated[list[PlanRoom], Field(min_length=1, max_length=40)]
     picture: Picture | None = None
+    places: Annotated[dict[str, Spot], Field(max_length=300)] = {}  # by device
 
     @model_validator(mode="after")
     def tidy(self):
@@ -85,10 +111,10 @@ def walls_of(rooms: list[PlanRoom]) -> list[dict]:
             cuts = sorted({r.bounds[i] for r in before + after for i in (axis, axis + 2)})
             runs: list[tuple] = []
             for a, b in zip(cuts, cuts[1:]):
-                def beside(group):
+                def beside(group, side):
                     room = next((r for r in group if r.bounds[axis] <= a and r.bounds[axis + 2] >= b), None)
-                    return None if room is None else "out" if room.type == "balcony" else "in"
-                sides = (beside(before), beside(after))
+                    return None if room is None else "out" if room.type == "balcony" and side not in room.walled else "in"
+                sides = (beside(before, "se"[axis]), beside(after, "nw"[axis]))
                 if "in" in sides:
                     kind = "inner" if sides == ("in", "in") else 1 if sides[0] == "in" else -1
                 elif "out" in sides and None in sides:
@@ -160,9 +186,7 @@ class Furnisher:
             if any(overlap(box, t) for t in self.taken):
                 return False
             self.taken.append(box)
-        if type_ == "wardrobe":
-            turn += 180  # its doors are drawn on the other side
-        self.items.append({"type": type_, "at": [round(x, 2), round(z, 2)], "size": [w, d], "turn": turn, **more})
+        self.items.append({"type": type_, "at": [round(x - x0, 2), round(z - z0, 2)], "size": [w, d], "turn": turn % 360, **more})
         return True
 
     def along_wall(self, type_: str, *sizes: tuple, sides: str = "nwes", spots=(0.5, 0.0, 1.0, 0.25, 0.75), **more):
@@ -191,9 +215,9 @@ class Furnisher:
             if sofa := self.along_wall("sofa", (2.1, 0.85), (1.6, 0.8), sides="swen"):
                 side, along, (w, d) = sofa
                 self.put("rug", side, along, (w + 0.4, 1.7), out=0.5)
-                self.put("table", side, along, (1.0, 0.55), out=d + 0.4, height=0.38)
+                self.put("table", side, along, (1.0, 0.55), out=d + 0.4)
                 across = {"n": "s", "s": "n", "w": "e", "e": "w"}[side]
-                self.along_wall("cabinet", (1.5, 0.4), sides=across, height=0.45)
+                self.along_wall("tvunit", (2.2, 0.45), (1.5, 0.45), sides=across)
             self.along_wall("armchair", (0.85, 0.85), spots=corner)
         elif kind == "kitchen":
             side = None
@@ -208,7 +232,22 @@ class Furnisher:
             self.along_wall("shower", (0.9, 0.9), spots=corner)
             self.along_wall("toilet", (0.4, 0.65), spots=(0.0, 1.0, 0.5))
             self.along_wall("basin", (0.5, 0.42), spots=(0.5, 0.0, 1.0))
+        elif kind == "dining":
+            for size in ((1.8, 1.0), (1.2, 1.0)):
+                if self.put("dining", "n", (x1 - x0) / 2, size, out=(z1 - z0 - size[1]) / 2 - 0.12):
+                    break
+            self.along_wall("display", (2.0, 0.45), (1.2, 0.45))
+        elif kind == "office":
+            if desk := self.along_wall("desk", (1.8, 0.7), (1.2, 0.6)):
+                if self.put("officechair", desk[0], desk[1], (0.6, 0.6), out=desk[2][1] - 0.02):
+                    self.items[-1]["turn"] = (self.items[-1]["turn"] + 180) % 360  # it faces the desk
+        elif kind == "store":
+            self.along_wall("cabinet", (1.2, 0.45), (0.8, 0.45))
+        elif kind == "lift":
+            self.along_wall("lift", (1.1, 0.14), out=-0.06)
         elif kind == "balcony":
+            if min(x1 - x0, z1 - z0) > 2:
+                self.along_wall("swing", (1.1, 1.0), spots=corner)
             self.along_wall("chair", (0.6, 0.6), spots=corner)
         if kind in ("living", "balcony", "other") and area > 4 or area > 14:
             self.along_wall("plant", (0.45, 0.45), spots=corner)
@@ -218,14 +257,27 @@ class Furnisher:
 def build(plan: Plan) -> tuple[list[dict], list[dict], list[dict]]:
     """Rooms, walls and furniture as the 3D house wants them."""
     walls = walls_of(plan.rooms)
-    rooms = [{"id": r.id, "name": r.name.strip() or "Room", "bounds": r.bounds, "floor": FLOORS[r.type]} for r in plan.rooms]
-    furniture = [item for r in plan.rooms if r.furnished for item in Furnisher(r, walls).furnish()]
+    rooms = [{"id": r.id, "name": r.name.strip() or "Room", "bounds": r.bounds, "floor": r.floor or FLOORS[r.type]} for r in plan.rooms]
+    furniture = []
+    for r in plan.rooms:
+        x0, z0, x1, z1 = r.bounds
+        for item in furniture_of(r, walls):
+            x, z = (min(max(v, 0), size) for v, size in zip(item["at"], (x1 - x0, z1 - z0)))
+            height = {"height": HEIGHTS[item["type"]]} if item["type"] in HEIGHTS else {}
+            furniture.append({**item, "at": [round(x0 + x, 2), round(z0 + z, 2)], **height})
     return rooms, walls, furniture
+
+
+def furniture_of(room: PlanRoom, walls: list[dict]) -> list[dict]:
+    """What stands in a room, measured from its own corner: as the person placed it, or else a first idea."""
+    if room.furniture is not None:
+        return [i.model_dump(exclude_none=True) for i in room.furniture]
+    return Furnisher(room, walls).furnish() if room.furnished else []
 
 
 def plan_of_sample(seed: dict) -> dict:
     """The sample house in the editor's own form, as a start to change."""
-    types = {"wood": "living", "walnut": "bedroom", "tile": "kitchen", "wet": "bathroom", "stone": "balcony"}
+    types = {"wood": "living", "walnut": "bedroom", "tile": "kitchen", "wet": "bathroom", "terracotta": "balcony"}
     rooms = []
     for r in seed["rooms"]:
         x0, z0, x1, z1 = r["bounds"]
@@ -239,7 +291,7 @@ def plan_of_sample(seed: dict) -> dict:
                 low, high = (x0, x1) if flat else (z0, z1)
                 for o in w["openings"]:
                     middle = w["from"][0 if flat else 1] + o["at"]
-                    if low < middle < high and r["floor"] != "stone":
+                    if low < middle < high and r["floor"] != "terracotta":
                         openings.append({"type": o["type"], "side": side, "at": round(middle - low, 2), "width": o["width"]})
         rooms.append({"id": r["id"], "name": r["name"], "type": "bedroom" if r["name"].startswith("Bed") else types[r["floor"]],
                       "bounds": r["bounds"], "furnished": True, "openings": openings})

@@ -16,7 +16,21 @@ Home Assistant can open the dashboard and control the devices on it.
 2. Drag out a room, choose what kind it is, and type its width and length. Feet work too, such as `11'6`.
 3. Add its doors and windows, and drag them along the wall to the right spot.
 4. Press **Add room** for the next one. Rooms that touch share a wall.
-5. Press **Save**. Furniture is added for you, and you can turn it off for each room.
+5. Press **Save**. Furniture is added for you, and you can change it in each room.
+
+### Furniture and lights
+
+Tap a room and choose **Furniture and lights**. Press a piece to add it, then drag it into place.
+Tap a piece to turn it, resize it, colour it or remove it. The thick edge is its back.
+The round icons are the lights and devices in that room. Drag them to where they really are, then press **Save**.
+
+### Lift room and balcony
+
+Choose **Lift room** as the kind of room for the hall next to a lift. It gets a lift door.
+Choose **Balcony** for a terrace with a railing. Tick the sides that have a full wall.
+A light shows there once you choose it for that room under **Choose devices**.
+
+### More
 
 For an L-shaped room, draw two rooms side by side and put **No wall** between them.
 To trace a plan, choose **Trace a picture**, then mark one length that you know.

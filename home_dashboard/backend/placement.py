@@ -27,3 +27,14 @@ def place(kind: str, bounds: list[float], index: int, total: int, walls: list[di
         height, depth = SPOTS[kind]
         spot = [along_x, height, z0 + (z1 - z0) * depth]
     return [round(v, 2) for v in spot]
+
+
+def place_at(kind: str, bounds: list[float], at: list[float]) -> list[float]:
+    """Where the person put it, kept inside the room. An AC goes to the nearest wall."""
+    x0, z0, x1, z1 = bounds
+    x, z = min(max(x0 + at[0], x0 + 0.1), x1 - 0.1), min(max(z0 + at[1], z0 + 0.1), z1 - 0.1)
+    if kind != "ac":
+        return [round(x, 2), SPOTS[kind][0], round(z, 2)]
+    spot = min((z - z0, [x, 2.2, z0 + 0.24, 0]), (x - x0, [x0 + 0.24, 2.2, z, 90]),
+               (x1 - x, [x1 - 0.24, 2.2, z, -90]), (z1 - z, [x, 2.2, z1 - 0.24, 180]))[1]
+    return [round(v, 2) for v in spot]

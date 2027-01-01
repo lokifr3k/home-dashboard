@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- New kinds of room: lift room with a lift door, dining, office and store room.
+- Balconies now have terracotta tiles and a glass and steel railing on a low kerb. Any side can be a full wall.
+- Furnish each room yourself: open a room and choose **Furniture and lights**. Add, drag, turn, resize, colour or remove basic furniture.
+- Drag lights, fans and ACs to where they really are.
+- Choose the floor of each room: marble, grey stone, tiles, terracotta or wood.
+- Open a house plan from a file.
+
 ## 1.1.0
 
 - Draw your own house: open Settings in the dashboard and choose **Draw your house**.

@@ -6,7 +6,7 @@
     {"id": "bath", "name": "Bathroom", "bounds": [3.2, 0, 5.5, 3.3], "floor": "wet"},
     {"id": "bed1", "name": "Bedroom 1", "bounds": [5.5, 0, 10.6, 4.4], "floor": "walnut"},
     {"id": "bed2", "name": "Bedroom 2", "bounds": [5.5, 4.4, 10.6, 8], "floor": "wood"},
-    {"id": "balcony", "name": "Balcony", "bounds": [0.5, 8, 5, 9.4], "floor": "stone"}
+    {"id": "balcony", "name": "Balcony", "bounds": [0.5, 8, 5, 9.4], "floor": "terracotta"}
   ],
   "walls": [
     {"from": [0, 0], "to": [10.6, 0], "outward": [0, -1], "openings": [
@@ -44,7 +44,7 @@
     {"type": "bed", "at": [7.6, 1.3], "size": [1.8, 2.1]},
     {"type": "sidetable", "at": [6.4, 0.42], "size": [0.45, 0.45]},
     {"type": "sidetable", "at": [8.8, 0.42], "size": [0.45, 0.45]},
-    {"type": "wardrobe", "at": [9.2, 4.03], "size": [2.2, 0.58]},
+    {"type": "wardrobe", "at": [9.2, 4.03], "size": [2.2, 0.58], "turn": 180},
     {"type": "bed", "at": [9.45, 6.4], "size": [1.4, 2.05], "turn": -90},
     {"type": "table", "at": [6.6, 7.55], "size": [1.3, 0.6], "height": 0.72},
     {"type": "chair", "at": [6.6, 6.95], "size": [0.48, 0.48]},
