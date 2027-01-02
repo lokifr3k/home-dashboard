@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Open Home 3D first when Home Assistant starts: tick **Show Home 3D first** at the bottom of Settings. Untick it to go back.
+- Settings also shows the address to use for an icon on your iPhone.
+
 ## 1.2.2
 
 - Hide the name of a single room: open it under **Draw your house** and untick **Show name in the 3D view**.

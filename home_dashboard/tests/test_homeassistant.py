@@ -231,3 +231,27 @@ def test_app_keeps_trying_while_home_assistant_starts(tmp_path, ha):
     with TestClient(app, client=("172.30.32.2", 50000)) as c:
         until(lambda: c.get("/api/house").json()["hub"]["status"] == "unreachable")
         until(lambda: ha.logins >= 2)
+
+
+def test_app_can_open_first_and_go_back(tmp_path, ha):
+    slug = "ab12cd34_home_dashboard"
+    app = create_app(db_path=tmp_path / "t.db", app_token=TOKEN, app_hub=f"ws://127.0.0.1:{ha.port}/core/websocket", app_slug=slug)
+    with TestClient(app, client=("172.30.32.2", 50000)) as c:
+        until(lambda: c.get("/api/house").json()["hub"]["status"] == "connected")
+        assert c.get("/api/start").json() == {"first": False, "path": f"/{slug}"}
+        ha.system_data["core"] = {"default_panel": "lovelace", "other": 1}
+        for _ in range(2):  # asking twice must not forget what was first before
+            assert c.put("/api/start", json={"first": True}).json()["first"] is True
+        assert ha.system_data["core"] == {"default_panel": slug, "other": 1}
+        assert c.put("/api/start", json={"first": False}).json()["first"] is False
+        assert ha.system_data["core"] == {"default_panel": "lovelace", "other": 1}
+        ha.system_data.clear()
+        c.put("/api/start", json={"first": True})
+        c.put("/api/start", json={"first": False})
+        assert ha.system_data["core"] == {}
+        del ha.panels[slug]
+        assert c.put("/api/start", json={"first": True}).status_code == 409
+
+
+def test_opening_first_is_only_for_the_app(client):
+    assert client.get("/api/start").status_code == 409

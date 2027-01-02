@@ -25,6 +25,8 @@ class FakeHomeAssistant:
         ]}
         self.calls, self.logins, self.clients = [], 0, {}
         self.ignore_calls = False
+        self.panels = {"lovelace": {}, "ab12cd34_home_dashboard": {"component_name": "app"}}
+        self.system_data = {}
         self.clock = 0
         ready = threading.Event()
         threading.Thread(target=lambda: asyncio.run(self._main(ready)), daemon=True).start()
@@ -77,6 +79,12 @@ class FakeHomeAssistant:
         match m["type"]:
             case "subscribe_events":
                 self.clients[ws] = m["id"]
+            case "get_panels":
+                result = self.panels
+            case "frontend/get_system_data":
+                result = {"value": self.system_data.get(m["key"])}
+            case "frontend/set_system_data":
+                self.system_data[m["key"]] = m["value"]
             case "get_states":
                 result = list(self.states.values())
             case "config/entity_registry/list":

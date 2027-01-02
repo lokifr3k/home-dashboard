@@ -37,6 +37,12 @@ To trace a plan, choose **Trace a picture**, then mark one length that you know.
 The plan and the picture stay in Home Assistant and are part of its backups.
 Devices stay in a room that keeps its name. Devices in a room you delete become hidden, and you can choose them again.
 
+## Open it first
+
+At the bottom of **Settings** (the gear), tick **Show Home 3D first, for everyone in the home**.
+It needs Home Assistant 2026.2 or later. Untick it to get the earlier first page back.
+If another page still opens first, open your Home Assistant profile and set your dashboard to the system default.
+
 ## Use it
 
 - Tap the tag button to hide or show the room names. You can still tap a room while they are hidden.

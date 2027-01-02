@@ -135,6 +135,39 @@ function Choose({ house, onDone }: { house: House; onDone: () => void }) {
   );
 }
 
+/** Inside Home Assistant: which page opens first, and the address for an icon on the phone. */
+function FirstPage() {
+  const [start, setStart] = useState<{ first: boolean; path: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ask = (method: string, body?: unknown) => {
+    setBusy(true);
+    setProblem(null);
+    call<{ first: boolean; path: string }>(method, "api/start", body)
+      .then(setStart, (e: Error) => setProblem(e.message))
+      .finally(() => setBusy(false));
+  };
+  useEffect(() => ask("GET"), []);
+  return (
+    <section className="first-page">
+      <h2>When Home Assistant opens</h2>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      {start && (
+        <>
+          <label className="lamp">
+            <input type="checkbox" checked={start.first} disabled={busy} onChange={(e) => ask("PUT", { first: e.target.checked })} />
+            Show Home 3D first, for everyone in the home
+          </label>
+          <p>A person who picked their own dashboard in their Home Assistant profile keeps seeing that one.</p>
+          <h2>Icon on your iPhone</h2>
+          <p>In the Shortcuts app, make a shortcut with the action Open URLs, use this address, and add it to the Home Screen.</p>
+          <input readOnly aria-label="Address for the phone icon" value={`homeassistant://navigate${start.path}`} onFocus={(e) => e.target.select()} />
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Setup({ house, hub, onClose, onPlan }: { house: House; hub: Hub; onClose: () => void; onPlan: () => void }) {
   const [editing, setEditing] = useState(false);
   const form = !hub.builtin && (hub.status === "none" || hub.status === "refused" || editing);
@@ -152,6 +185,7 @@ export function Setup({ house, hub, onClose, onPlan }: { house: House; hub: Hub;
       <button className="edit-plan" onClick={onPlan}><HouseIcon size={20} aria-hidden /><span>Draw your house<small>Add rooms, doors and windows</small></span></button>
       <h1>{form ? "Connect Home Assistant" : "Your devices"}</h1>
       {form ? <Connect hub={hub} onDone={() => setEditing(false)} /> : <Choose key={hub.status} house={house} onDone={onClose} />}
+      {hub.builtin && hub.status === "connected" && <FirstPage />}
       {hub.status !== "none" && !hub.builtin && (
         <>
           <p>{hub.status === "connected" ? "Connected to" : "Not connected to"} {hub.address}</p>

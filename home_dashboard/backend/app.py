@@ -3,9 +3,11 @@ import asyncio
 import ipaddress
 import json
 import mimetypes
+import socket
 from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -61,6 +63,7 @@ class Home:
         self.locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.simulated = SimulatedDriver()
         self.hub: HomeAssistant | None = None
+        self.slug: str | None = None
         self.builtin = False  # running inside Home Assistant, so there is nothing to connect
 
     async def broadcast(self, message: dict) -> None:
@@ -73,6 +76,23 @@ class Home:
     def hub_info(self) -> dict:
         now = {"address": self.hub.address, "status": self.hub.status} if self.hub else {"address": None, "status": "none"}
         return {**now, "builtin": self.builtin}
+
+    async def start_page(self) -> tuple[str, dict]:
+        """This app's page in Home Assistant, and the settings that say which page opens first for everyone."""
+        if not self.builtin:
+            raise HTTPException(409, "This works only inside Home Assistant.")
+        if self.hub is None or self.hub.status != "connected":
+            raise HTTPException(409, "Home Assistant is not connected right now.")
+        # Home Assistant names an app's container after the app, with dashes.
+        slug = self.slug or socket.gethostname().replace("-", "_")
+        try:
+            panels = await self.hub.request("get_panels")
+            if slug not in panels:
+                raise HTTPException(409, "Home 3D is not in the Home Assistant menu. Turn on Show in sidebar on its app page first.")
+            saved = await self.hub.request("frontend/get_system_data", key="core")
+        except DriverError as e:
+            raise HTTPException(502, str(e)) from e
+        return slug, (saved or {}).get("value") or {}
 
     def house(self) -> dict:
         return {**self.store.house(), "hub": self.hub_info()}
@@ -199,6 +219,7 @@ def create_app(
     web_path: Path = ROOT / "web",
     app_token: str | None = None,
     app_hub: str = APP_HUB,
+    app_slug: str | None = None,
 ) -> FastAPI:
     """`app_token` is set when this runs as a Home Assistant app."""
     def allowed(connection) -> bool:
@@ -210,7 +231,7 @@ def create_app(
     async def lifespan(app: FastAPI):
         home = app.state.home = Home(Store(db_path, seed_path))
         if app_token:
-            home.builtin = True
+            home.builtin, home.slug = True, app_slug
             home.use_hub("Home Assistant", app_token, app_hub)
         elif saved := home.store.setting("homeassistant"):
             home.use_hub(**json.loads(saved))
@@ -266,6 +287,31 @@ def create_app(
         home.store.use_sample_devices()
         await home.broadcast({"type": "house", "house": home.house()})
         return home.hub_info()
+
+    @app.get("/api/start")
+    async def get_start():
+        slug, settings = await app.state.home.start_page()
+        return {"first": settings.get("default_panel") == slug, "path": f"/{slug}"}
+
+    @app.put("/api/start")
+    async def set_start(first: Annotated[bool, Body(embed=True)]):
+        """Opens this dashboard first for everyone, or goes back to the page that was first before."""
+        home: Home = app.state.home
+        slug, settings = await home.start_page()
+        now = settings.get("default_panel")
+        if first != (now == slug):
+            if first:
+                home.store.set_setting("first_before", now)
+                settings["default_panel"] = slug
+            elif before := home.store.setting("first_before"):
+                settings["default_panel"] = before
+            else:
+                settings.pop("default_panel")
+            try:
+                await home.hub.request("frontend/set_system_data", key="core", value=settings)
+            except DriverError as e:
+                raise HTTPException(502, str(e)) from e
+        return {"first": first, "path": f"/{slug}"}
 
     @app.get("/api/hub/entities")
     async def entities():
