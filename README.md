@@ -21,3 +21,6 @@ Home Assistant offers the update after it next checks the repository.
 ## License
 
 [MIT](LICENSE)
+
+The open source parts it uses keep their own licenses, listed in
+[THIRD_PARTY_LICENSES.txt](home_dashboard/THIRD_PARTY_LICENSES.txt).
