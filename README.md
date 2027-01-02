@@ -17,3 +17,7 @@ To run it on a Windows PC instead: [home_dashboard/README.md](home_dashboard/REA
 After changing `frontend/`, run `npm run build` there, because the built files in `web/` are what gets installed.
 Then raise `version` in `home_dashboard/config.yaml` and add a line to `CHANGELOG.md`.
 Home Assistant offers the update after it next checks the repository.
+
+## License
+
+[MIT](LICENSE)
